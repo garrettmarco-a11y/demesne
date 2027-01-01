@@ -1,0 +1,330 @@
+import tkinter as tk
+from tkinter import ttk, messagebox, simpledialog
+import random
+from datetime import datetime, timedelta
+
+class VampireGame:
+    def __init__(self, root):
+        self.root = root
+        self.root.title("Vampire Domain")
+        self.root.geometry("700x550")
+        
+        # Game state
+        self.vampire_name = "Unknown"
+        self.day = 1
+        self.current_date = datetime(986, 6, 4)
+        self.blood = 1  # 0-2 scale
+        self.humanity = 7  # 0-10 scale
+        self.actions_left = 2
+        self.in_torpor = False
+        self.torpor_days = 0
+        self.consecutive_starving = 0
+        
+        # Stats
+        self.body = 5
+        self.mind = 5
+        self.soul = 5
+        
+        # Create interface
+        self.create_widgets()
+        
+        # Ask for name after UI is ready
+        self.root.after(100, self.get_player_name)
+
+    def get_player_name(self):
+        name = simpledialog.askstring("Vampire Name", "What is your vampire's name?", parent=self.root)
+        if name:
+            self.vampire_name = name
+        self.update_display()
+
+    def create_widgets(self):
+        # Main container with internal padding
+        self.main_frame = ttk.Frame(self.root, padding=10)
+        self.main_frame.pack(fill=tk.BOTH, expand=True)
+        
+        # Status panel with empty bottom padding
+        self.status_frame = ttk.LabelFrame(self.main_frame, text="Status", padding=(10, 10, 10, 5))
+        self.status_frame.pack(fill=tk.X)
+        
+        # Grid layout for status
+        self.name_label = ttk.Label(self.status_frame, text="Name: ")
+        self.name_label.grid(row=0, column=0, sticky="w")
+        
+        self.day_label = ttk.Label(self.status_frame, text="Day: 1")
+        self.day_label.grid(row=0, column=1, sticky="w", padx=10)
+        
+        self.date_label = ttk.Label(self.status_frame, text="Date: ")
+        self.date_label.grid(row=0, column=2, sticky="w", padx=10)
+        
+        self.blood_label = ttk.Label(self.status_frame, text="Blood: Hungry")
+        self.blood_label.grid(row=1, column=0, sticky="w")
+        
+        self.humanity_label = ttk.Label(self.status_frame, text="Humanity: ")
+        self.humanity_label.grid(row=1, column=1, sticky="w", padx=10)
+        
+        self.torpor_label = ttk.Label(self.status_frame, text="", foreground="red")
+        self.torpor_label.grid(row=1, column=2, sticky="w", padx=10)
+        
+        self.actions_label = ttk.Label(self.status_frame, text="Actions left: 2")
+        self.actions_label.grid(row=2, column=0, sticky="w", columnspan=3)
+        
+        # Actions panel with vertical spacing
+        self.actions_frame = ttk.LabelFrame(self.main_frame, text="Actions", padding=10)
+        self.actions_frame.pack(fill=tk.BOTH, expand=True)
+        
+        # Physical actions with spacing frame
+        self.physical_frame = ttk.Frame(self.actions_frame)
+        self.physical_frame.pack(fill=tk.X)
+        ttk.Label(self.physical_frame, text="Physical Actions").pack(anchor="w")
+        self.hunt_button = ttk.Button(self.physical_frame, text="Hunt (Body)", command=self.hunt)
+        self.hunt_button.pack(fill=tk.X)
+        
+        # Add vertical space between sections
+        ttk.Separator(self.actions_frame, orient='horizontal').pack(fill=tk.X, pady=5)
+        
+        # Mental actions
+        self.mental_frame = ttk.Frame(self.actions_frame)
+        self.mental_frame.pack(fill=tk.X)
+        ttk.Label(self.mental_frame, text="Mental Actions").pack(anchor="w")
+        self.study_button = ttk.Button(self.mental_frame, text="Study (Mind)", command=self.study_menu)
+        self.study_button.pack(fill=tk.X)
+        
+        # Add vertical space between sections
+        ttk.Separator(self.actions_frame, orient='horizontal').pack(fill=tk.X, pady=5)
+        
+        # Spiritual actions
+        self.spiritual_frame = ttk.Frame(self.actions_frame)
+        self.spiritual_frame.pack(fill=tk.X)
+        ttk.Label(self.spiritual_frame, text="Spiritual Actions").pack(anchor="w")
+        self.meditate_button = ttk.Button(self.spiritual_frame, text="Meditate (Soul)", command=self.meditate)
+        self.meditate_button.pack(fill=tk.X)
+        
+        # Special actions with extra top space
+        self.special_frame = ttk.Frame(self.actions_frame)
+        self.special_frame.pack(fill=tk.X, pady=(10,0))
+        self.torpor_button = ttk.Button(self.special_frame, text="Enter Torpor", 
+                                      command=self.enter_torpor, style="Torpor.TButton")
+        self.torpor_button.pack(fill=tk.X)
+        
+        # Bottom panel with horizontal buttons
+        self.bottom_frame = ttk.Frame(self.main_frame)
+        self.bottom_frame.pack(fill=tk.X)
+        
+        self.rest_button = ttk.Button(self.bottom_frame, text="Rest", command=self.rest)
+        self.rest_button.pack(side=tk.LEFT, expand=True, padx=5)
+        
+        self.next_button = ttk.Button(self.bottom_frame, text="Next Night", command=self.next_night)
+        self.next_button.pack(side=tk.LEFT, expand=True, padx=5)
+        
+        # Stats display
+        self.stats_frame = ttk.LabelFrame(self.main_frame, text="Stats", padding=10)
+        self.stats_frame.pack(fill=tk.X)
+        
+        self.body_stat_label = ttk.Label(self.stats_frame, text=f"Body: {self.body}")
+        self.body_stat_label.pack(side=tk.LEFT, padx=10)
+        
+        self.mind_stat_label = ttk.Label(self.stats_frame, text=f"Mind: {self.mind}")
+        self.mind_stat_label.pack(side=tk.LEFT, padx=10)
+        
+        self.soul_stat_label = ttk.Label(self.stats_frame, text=f"Soul: {self.soul}")
+        self.soul_stat_label.pack(side=tk.LEFT, padx=10)
+        
+        # Style configuration
+        self.style = ttk.Style()
+        self.style.configure("Torpor.TButton", foreground="red", font=('TkDefaultFont', 10, 'bold'))
+
+    def update_display(self):
+        # Update basic info
+        self.name_label.config(text=f"Name: {self.vampire_name}")
+        self.day_label.config(text=f"Day: {self.day}")
+        self.date_label.config(text=f"Date: {self.current_date.strftime('%b %d, %Y')}")
+        
+        # Blood status
+        blood_status = "Starving" if self.blood == 0 else "Hungry" if self.blood == 1 else "Satiated"
+        self.blood_label.config(text=f"Blood: {blood_status}")
+        
+        # Humanity status with emoji
+        humanity_text = f"Humanity: {self.humanity}/10 "
+        if self.humanity >= 8:
+            humanity_text += "😇"  # Saintly
+        elif self.humanity >= 5:
+            humanity_text += "😐"  # Normal
+        elif self.humanity >= 3:
+            humanity_text += "😠"  # Struggling
+        else:
+            humanity_text += "👹"  # Dangerous
+        self.humanity_label.config(text=humanity_text)
+        
+        # Torpor status
+        if self.in_torpor:
+            self.torpor_label.config(text=f"Torpor: {self.torpor_days} days left")
+        else:
+            self.torpor_label.config(text="")
+        
+        self.actions_label.config(text=f"Actions left: {self.actions_left}")
+        
+        # Update stats display
+        self.body_stat_label.config(text=f"Body: {self.body}")
+        self.mind_stat_label.config(text=f"Mind: {self.mind}")
+        self.soul_stat_label.config(text=f"Soul: {self.soul}")
+        
+        # Update button states
+        state = "normal" if (self.actions_left > 0 and not self.in_torpor) else "disabled"
+        self.hunt_button.config(state=state)
+        self.meditate_button.config(state=state)
+        self.study_button.config(state=state)
+        self.rest_button.config(state=state)
+        
+        self.torpor_button.config(state="disabled" if self.in_torpor else "normal")
+        self.next_button.config(state="normal")
+
+    def get_torpor_duration(self):
+        durations = {
+            10: 1, 9: 3, 8: 7, 7: 14, 6: 30, 5: 90, 
+            4: 180, 3: 365, 2: 365*5, 1: 365*50, 0: 365*1000
+        }
+        return durations.get(self.humanity, 14)
+
+    def enter_torpor(self):
+        duration = self.get_torpor_duration()
+        confirm = messagebox.askyesno(
+            "Enter Torpor",
+            f"Enter torpor for {duration} days?\n\n"
+            "While in torpor:\n"
+            "- Blood drains slower (1 per week)\n"
+            "- No other actions can be taken\n"
+            "- You may awaken if discovered"
+        )
+        if confirm:
+            self.in_torpor = True
+            self.torpor_days = duration
+            messagebox.showinfo("Torpor", "You enter the deathlike sleep of torpor...")
+            self.update_display()
+
+    def process_torpor(self):
+        if self.day % 7 == 0:
+            self.blood = max(self.blood - 1, 0)
+            if self.blood == 0 and random.random() < 0.005:
+                self.in_torpor = False
+                messagebox.showinfo("Awakening", "You've been discovered and awakened!")
+                return False
+        
+        self.torpor_days -= 1
+        if self.torpor_days <= 0:
+            self.in_torpor = False
+            messagebox.showinfo("Awakening", "You naturally awaken from torpor")
+            return False
+        return True
+
+    def hunt(self):
+        max_blood_gain = min(self.body // 3 + 1, 2)
+        blood_gained = random.randint(0, max_blood_gain)
+        killed = (blood_gained == max_blood_gain)
+        
+        if blood_gained > 0:
+            self.blood = min(self.blood + blood_gained, 2)
+            if killed and self.humanity > 4:
+                self.humanity -= 1
+                message = (f"Successful hunt! Gained {blood_gained} blood.\n"
+                          "But you killed your victim... (-1 Humanity)")
+            else:
+                message = f"Successful hunt! Gained {blood_gained} blood."
+        else:
+            message = "Hunt failed - no blood gained"
+        
+        self.actions_left -= 1
+        messagebox.showinfo("Hunt Result", message)
+        self.update_display()
+        self.check_warnings()
+
+    def meditate(self):
+        success_chance = min(0.5 + (self.soul * 0.05), 0.8)
+        if random.random() < success_chance and self.humanity < 7:
+            self.humanity += 1
+            message = "Meditation successful! +1 Humanity"
+        else:
+            message = "Meditation brought no enlightenment this time"
+        
+        self.actions_left -= 1
+        messagebox.showinfo("Meditation", message)
+        self.update_display()
+
+    def study_menu(self):
+        study_window = tk.Toplevel(self.root)
+        study_window.title("Choose Study Focus")
+        ttk.Label(study_window, text="What would you like to study?").pack()
+        
+        options = [
+            ("Philosophy (Increase Mind)", "mind"),
+            ("Anatomy (Increase Body)", "body"),
+            ("Theology (Increase Soul)", "soul")
+        ]
+        
+        for text, stat in options:
+            ttk.Button(
+                study_window,
+                text=text,
+                command=lambda s=stat: [self.study(s), study_window.destroy()]
+            ).pack(fill=tk.X)
+
+    def study(self, stat):
+        success_chance = min(0.4 + (self.mind * 0.04), 0.7)
+        if random.random() < success_chance:
+            setattr(self, stat, getattr(self, stat) + 1)
+            message = f"Your study of {stat} was fruitful! +1 {stat.capitalize()}"
+        else:
+            message = "Your studies didn't yield breakthroughs this time"
+        
+        self.actions_left -= 1
+        messagebox.showinfo("Study Result", message)
+        self.update_display()
+
+    def rest(self):
+        self.blood = max(self.blood - 1, 0)
+        self.actions_left -= 1
+        messagebox.showinfo("Rest", "You conserve your energy (-1 blood)")
+        self.update_display()
+        self.check_warnings()
+
+    def next_night(self):
+        if self.blood == 0 and not self.in_torpor:
+            self.enter_torpor()
+            return
+        
+        if self.in_torpor:
+            if self.process_torpor():
+                self.day += 1
+                self.current_date += timedelta(days=1)
+                self.update_display()
+                return
+        
+        self.day += 1
+        self.current_date += timedelta(days=1)
+        self.blood = max(self.blood - 1, 0)
+        self.actions_left = 2
+        
+        if self.blood == 0:
+            self.consecutive_starving += 1
+            if random.random() < 0.1:
+                self.humanity = max(self.humanity - 1, 0)
+                messagebox.showwarning("Starving", "The hunger erodes your humanity (-1)")
+        else:
+            self.consecutive_starving = 0
+        
+        self.update_display()
+        self.check_warnings()
+
+    def check_warnings(self):
+        if self.humanity <= 3 and not self.in_torpor:
+            messagebox.showwarning("Danger", "Your humanity is critically low!")
+        elif self.consecutive_starving >= 3 and not self.in_torpor:
+            messagebox.showwarning("Danger", "You're starving! Feed soon or enter torpor!")
+
+if __name__ == "__main__":
+    root = tk.Tk()
+    try:
+        game = VampireGame(root)
+        root.mainloop()
+    except Exception as e:
+        messagebox.showerror("Error", f"Game crashed: {str(e)}")
+        root.destroy()
