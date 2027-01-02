@@ -6,6 +6,11 @@ extends SceneTree
 
 
 func _initialize() -> void:
+	# Deferred, because the root is not in the tree yet.
+	_run_tests.call_deferred()
+
+
+func _run_tests() -> void:
 	var passed := 0
 	var failed := 0
 	var dir := DirAccess.open("res://tests")
@@ -28,7 +33,7 @@ func _initialize() -> void:
 			var method_name: String = method["name"]
 			if not method_name.begins_with("test_"):
 				continue
-			var result = instance.call(method_name)
+			var result = await instance.call(method_name)
 			if result is String and result == "":
 				passed += 1
 				print("pass %s.%s" % [file, method_name])
