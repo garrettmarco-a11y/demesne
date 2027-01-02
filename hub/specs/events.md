@@ -197,7 +197,7 @@ stops at that number's limit. What passes the limit is lost.
 
 - Tether can rise to 10 through events; the limit of 7 is only for meditation.
 - The home province's Grip never falls below 9. No other Grip falls below 0.
-- People do not fall below 0. Iron and Food have no upper limit.
+- People do not fall below 1. Iron and Food have no upper limit.
 
 **The lord is already Wounded.** `wound` destroys them, as any second wound does
 (`suspicion-and-hunters.md`). The remaining effects are applied, and then the game
@@ -210,8 +210,8 @@ event is shown. In step 4 the moon end runs on to step 7 first.
 **Who holds a province changes.** Held is worked out from Grip, so it changes at
 once.
 
-- A province that falls below what it needs is lost. It keeps its remaining Grip, its people and its Suspicion. Events that have happened stay so.
-- A province that reaches what it needs is held, and counts when the engine asks again. This can make `second_province` due, or be the sixth province and end the game with `ending_demesne`.
+- A province that falls below what it needs is lost, and the note `province_lost` follows the `grip` change in the log. It keeps its remaining Grip, its people and its Suspicion. Events that have happened stay so.
+- A province that reaches what it needs is held, and the note `province_gained` follows the `grip` change. It counts when the engine asks again. This can make `second_province` due, or be the sixth province and end the game with `ending_demesne`.
 - Targets were fixed at the start of the choice. When "Let them take what they want" costs the weakest province its hold, the 15 people are still taken from that same province.
 
 ## 4. The data file
@@ -444,7 +444,7 @@ The entries are in the format of `time-and-moon.md`. For one event, in order:
 1. When it is shown: the note `event_shown`, with the event id as `why` and "that province", or `""`, as `province`.
 2. One `change` entry for each cost.
 3. If there is a check, one `roll` entry with its chance, the number rolled and whether it succeeded. Its `province` is the same as in 1.
-4. One `change` entry for each number an effect changed, with the province if it has one. A wound is logged as `suspicion-and-hunters.md` says.
+4. One `change` entry for each number an effect changed, with the province if it has one. A wound is logged as `suspicion-and-hunters.md` says. If a `grip` change makes a province held, or makes it stop being held, the note `province_gained` or `province_lost` comes straight after that change, with the same province (`time-and-moon.md`, R20).
 
 Each has the event id as `why`. A change that a limit reduced to nothing has no
 entry.
@@ -457,6 +457,7 @@ event id appears at most once, so no entry is needed for it.
 | Shown and answered | "{title}: {choice text}." |
 | The roll | "It works ({chance}%, rolled {roll})." or "It fails ({chance}%, rolled {roll})." |
 | A change | "{name} {change}, now {now}." For a province: "{province}: {name} {change}, now {now}." |
+| A province gained or lost | The sentence for the note in `provinces.md` section 8 |
 | No number changed | "Nothing changes." |
 
 Example:
@@ -554,7 +555,7 @@ choice with a check once for success and once for failure. For each outcome:
 2. Check that this event is open, and was not open earlier.
 3. Now set the state so that no limit gets in the way: all attributes 5, `blood` 2, `tether` 5, `iron` 20, `food` 20, not Wounded. Hold exactly Severin with Grip 10, Dolj with Grip 7 and Mehedinți with Grip 8. Gorj has Grip 2. Suspicion is 6 in Gorj and 4 everywhere else. People are 100 everywhere.
 4. Set the seed so that the first draw is in `[1, chance]` for success or `[chance + 1, 100]` for failure, and call `choose`.
-5. Take the entries in the result whose `why` is the event id. They must be exactly the costs, the roll if there is a check, and the effects in E16, in that order, with the right province and the full amount. Exactly one draw was made with a check, none without. `reign.events` ends with this event and index.
+5. Take the entries in the result whose `why` is the event id. They must be exactly the costs, the roll if there is a check, and the effects in E16, in that order, with the right province and the full amount. One outcome also has a note: when "Answer it" in `the_rival` fails, Mehedinți falls from Grip 8 to 6 and is lost, so the note `province_lost` for `mehedinti` comes straight after its `grip` change. In no other outcome is a province gained or lost. Exactly one draw was made with a check, none without. `reign.events` ends with this event and index.
 
 With that state `that_province` and `highest_suspicion` are Gorj, `weakest_held` is
 Mehedinți, and `every_held` is Dolj, Mehedinți, Severin in that order. Only entries
@@ -606,7 +607,7 @@ this test.
 | V3 | E2 | `iron` 10, home Suspicion 5 | One wait, `choose(2)`, `choose(1)` | The first worked example, every value; `actions_left` 2; no draws |
 | V4 | E2, E7 | `tether` 5; draws `[1, 65]`, `[66, 100]` | `hunt_kill` in Gorj, `choose(0)` | `first_death` with `province` `gorj`, then `mirror_night`. Gorj Suspicion 3, Tether 4 |
 | V5 | E1, E2 | As V4 with draws `[1, 65]`, `[1, 65]` | The same, then set `tether` 4 and wait | After `choose`: Tether 5, `pending` `""`, `mirror_night` not in `happened`. After the wait it is open |
-| V6 | E2, E11 | Gorj Grip 8; draw `[1, 65]` | `hunt_kill` in Gorj, `choose(2)` | Gorj Grip 9, Suspicion 4, and `second_province` open |
+| V6 | E2, E11 | Gorj Grip 8; draw `[1, 65]` | `hunt_kill` in Gorj, `choose(2)` | Gorj Grip 9, Suspicion 4, the note `province_gained` for `gorj` with `why` `first_death` straight after the `grip` change, and `second_province` open |
 | V7 | E1 | `months_passed` and `waking_moons_ended` 2, home and Dolj held, Dolj Suspicion 4; quiet but `the_priest`; draws `[1, 15]`, `[16, 100]` | Three waits | Dolj reached 5 and faded to 4: no event, not in `happened` |
 | V8 | E3 | `months_passed` and `waking_moons_ended` 2, `iron` 4; quiet but `gates_of_trajan` and `the_steward`; `food` 2 | Three waits, draw `[1, 65]`, `choose(0)` | `gates_of_trajan` at `step` 4 with Iron 7; then Iron 11 and `the_steward` at `step` 7 with `months_passed` 3 |
 | V9 | E3 | `starving_moons` 1, `blood` 2; quiet but `the_starving` | One wait; two more | Not open after the first. Not open at the end of the moon, where the count returned to 0 |
@@ -619,7 +620,7 @@ this test.
 | V16 | E6 | Each event open, with `iron` and `food` 0 and `blood` 0 where its condition allows | Read `pending_info` | At least one choice is available |
 | V17 | E11 | `wounded` true, three provinces held; quiet but `pecheneg_riders` and `the_steward`; `iron` 10 | One wait. `the_steward` opens first: `choose(1)`. Then `choose(1)`, draw `[66, 100]` | `destroyed`, `ending_destroyed`. With `[1, 65]` instead: Blood up, still Wounded, the game goes on |
 | V18 | E11 | `tether` 1, home Suspicion 5, `iron` 10; quiet but `the_priest` and `the_steward` | One wait, `choose(2)` | Tether 0, Suspicion 6, `ending_sleep`, `the_steward` never shown |
-| V19 | E10, E11 | Home, Dolj (Grip 5) and Mehedinți (Grip 8) held; quiet but `pecheneg_riders` | One wait, `choose(2)` | Dolj is the weakest: Grip 4, people 85, no longer held. Mehedinți unchanged |
+| V19 | E10, E11 | Home, Dolj (Grip 5) and Mehedinți (Grip 8) held; quiet but `pecheneg_riders` | One wait, `choose(2)` | Dolj is the weakest: Grip 4, people 85, no longer held. The entries of the event are `grip` -1, the note `province_lost` and `people` -15, all for `dolj`. Mehedinți unchanged |
 | V20 | E10 | `pecheneg_riders` open; then every Grip but home's set to 0 | `choose(2)` | No change entries from the event. Home's Grip and people unchanged |
 | V21 | E10 | Dolj and home held, both 2 above their need; then Mehedinți and Dolj both 1 above | The target function | Dolj; Dolj. Home is never the answer |
 | V22 | E10 | Gorj and home Suspicion 5; quiet but `the_priest`; `food` 3 | One wait, `choose(1)` | Gorj 3, home 5 |
@@ -655,6 +656,6 @@ Chosen by the analyst:
 9. **Effects are not shown before the choice,** only costs and chances. This includes the risks: nothing warns that a choice could bring Tether to 0 or a second wound. The data is there if `play-screen.md` or the owner wants them shown.
 10. **Exactly three choices,** as the game design says. The loader would be easy to loosen.
 11. **One condition for each event.** None of the ten needs two.
-12. **A bad file stops the game from starting,** instead of leaving out the bad event. This adds the reason `bad_event_data` for `new_game` to the ones in `time-and-moon.md`.
-13. **Two existing specs differ on the form of a choice.** `time-and-moon.md` reports a choice without a roll as chance -1 and gives a reason as an id. `lord-and-actions.md` uses 100 and a finished sentence. It also gives log entries as sentences. This spec follows `time-and-moon.md`, which owns the calls and the log, and so does `suspicion-and-hunters.md`. A later spec order should make them agree.
+12. **A bad file stops the game from starting,** instead of leaving out the bad event. The reason `bad_event_data` for `new_game` is listed in `time-and-moon.md` (R21).
+13. **The form of a choice and of the log.** Settled by the owner on 2027-01-01: every spec uses the form of `time-and-moon.md` (R18 to R20), as this one does.
 14. **The wording** of reasons, log lines and the part `This choice` is the analyst's and can be changed freely. If `play-screen.md` words a line differently, that wording is used.
