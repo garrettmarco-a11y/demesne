@@ -486,7 +486,7 @@ changes nothing.
 3. **An empty text means "show nothing".** A missing key is a fault (P1).
 4. A run with no sentence makes no line. If it has one and the key `lead.<why>` exists, that text is put in front.
 5. If the `why` is a hunt, `study` or `meditate`, the line ends with `log.rolled`, "Rolled {roll}, needed {chance} or less.", with the numbers of the **first** roll in the run. It comes last so that the sentences before it stay as their spec gives them. The other sentences have the roll in their own text.
-6. The line's `months_passed` is that of its last entry.
+6. The line's `months_passed` is that of its last entry. The added-up lines of a sleep are the one exception (below).
 
 | Entry | Keys, first to last |
 |---|---|
@@ -577,10 +577,11 @@ totals are at the top of the screen.
 the end of the entries), the `change` entries with the `why` `calendar`,
 `fading`, `growth` or `sleep` are first added together:
 
-- Those with the same `why`, `what` and `province` become one, with the sum of their changes and the last `now` and `months_passed`. It stands where the first one stood among its kind.
+- Those with the same `why`, `what` and `province` become one, with the sum of their changes and the last `now`. It stands where the first one stood among its kind.
 - They make one line for each `why`, in the order fading, growth, sleep, with the lead below and the general keys. The growth sentence above is not used here; `provinces.md` 8 leaves the years of a long sleep to be shortened. Notes for a province lost are put at the end of the line for `sleep`.
 - The leads are `lead.asleep.fading` "While you slept, people forgot.", `lead.asleep.growth` "While you slept, the people multiplied." and `lead.asleep.sleep` "While you slept, the years took their share.".
-- Everything else, such as hunters, is left as it is and comes after these.
+- **All these lines have one date: the last moon of the sleep,** in which the lord wakes or is destroyed. It is the `months_passed` of the last `calendar` entry in the stretch. The dates of the entries that were added up are not used, because each kind stops at a different moon and the headings would run backwards.
+- Everything else, such as hunters, is left as it is and comes after these. It happens in that same last moon, so it stands under the same heading, and so does "You wake.".
 
 This only adds up what the log already says. The entries in `engine.log` are not
 changed.
@@ -665,7 +666,7 @@ After a choice, `ResultWindow` takes the place of the window:
 - `ResultContinueButton`, `window.continue` "Continue".
 
 What was chosen also goes into the log as a line of its own, before the lines of
-the call.
+the call. Its date is the `months_passed` from before the call.
 
 **Two clicks in a row must not answer twice.** All three windows have the same
 place and width. The choices are in the left 520 of it. `ResultContinueButton` is
@@ -922,8 +923,8 @@ marked as having happened. Tests are quiet unless a row says otherwise. Free the
 | | | "A year has passed and the people have grown: Dolj +5, now 105; Gorj +5, now 105; Mehedinți +5, now 105; Olt +5, now 105; Oltenia Plains +5, now 105; Severin +5, now 105." |
 | | | "You give bounty in Gorj. Food -3, now 0. Suspicion -3, now 4." |
 | C9 | P12 | The example of P12, up to the event, word for word |
-| C10 | P12 | Two games with random available moves, seeds 1 and 2, not quiet, played on the engine alone to their end, each call's entries given to `UiLog.lines`: no key is missing, and no line has `{`, `}`, `[` or `]`. Outside sleeps, every change entry has its `now` in the line made from its run, except `wounded` and `destroyed`, which have words only, income, whose line has the size of the change, and the changes whose text in P12 is empty |
-| C11 | P12 | A sleep of 600 moons (Tether 1, Blood 5, Gorj held, both rumour rolls failing): at most 10 lines for the call. The change shown for each province equals the difference between `before` and `after` in `last_sleep` |
+| C10 | P12 | Two games with random available moves, seeds 1 and 2, not quiet, played on the engine alone to their end, each call's entries given to `UiLog.lines`: no key is missing, and no line has `{`, `}`, `[` or `]`. The `months_passed` of the lines never falls from one line to the next in the whole game. Outside sleeps, every change entry has its `now` in the line made from its run, with these exceptions, whose texts in P12 do not give it. Only the size of the change is in the line: `income`; `iron` and `food` of `bind_bargain`; `blood` of `bind_awe`. Only words: `wounded`, `destroyed`, and `actions_left` of `wait` and `stillness`. Nothing: the changes whose text is empty |
+| C11 | P12 | A sleep of 600 moons, chosen in June 986 (Tether 1, Blood 5, home Suspicion 0, Gorj with Grip 9 and Suspicion 4, both rumour rolls failing): at most 10 lines for the call. The log has the headings June 986, July 986 and July 1036, each once and in that order, and no others. The lines for fading, growth and sleep and "You wake." are all under July 1036. The change shown for each province equals the difference between `before` and `after` in `last_sleep` |
 | C12 | P12 | After 20 moons of waiting, with Blood put back to 5 each moon, the log is at its end, and the first line is still in it and can be scrolled to |
 
 ## Part D
@@ -1000,7 +1001,7 @@ Chosen by the analyst:
 9. **What a choice will do is not shown,** only its cost and chance, as the events were written. This includes that a failed visit to the riders' camp wounds. For the hunters it is shown.
 10. **Everything stops while a window is open,** also looking at other provinces and scrolling the log.
 11. **A sleep takes 1 to 6 seconds** and can be skipped. Both numbers are in `sleep_window.gd`, because they are not rules.
-12. **In the log a sleep is added up** to a few lines. The full entries stay in the engine.
+12. **In the log a sleep is added up** to a few lines, all dated to its last moon. The full entries stay in the engine.
 13. **The log is not saved** and cannot be searched.
 14. **There is no button to give up a game** before it ends. Closing the window does.
 15. **The end screen hides the map.** The last log lines are on it, so that the cause can be read.
@@ -1022,3 +1023,16 @@ Chosen by the analyst:
 19. **The label of a part** is shown as the rules give it. `time-and-moon.md` and `lord-and-actions.md` give it as text. If the revision makes it an id, `part.<id>` in `names.json` holds the words.
 20. **The interface works out month and year** from `months_passed` for log headings and for the passing moons, because `date()` takes no number. If the engine gets a call that does, it is used instead.
 21. **Number keys and other shortcuts** are left out. Tab and Enter work.
+22. **The window is designed at 1440 × 900 and can be made no smaller than 1152 × 720.** Below that the small text would be hard to read. The sizes of the panels and of the text (P4) were chosen to fit it.
+23. **Actions that need no province are on the left, under the lord,** because they are about the lord or the hall. They could also have a bar of their own.
+24. **Starting over fills in the last lord's name,** selected, so that typing replaces it and Enter keeps it. The field could also be empty.
+25. **Spaces at the ends of a name are removed,** and any other character is allowed.
+26. **With no province chosen, its actions stay visible** but disabled, and show no chance.
+27. **An action that cannot be used still shows its chance;** the reason takes the place of what it does.
+28. **Hovering opens a small panel on the map** and leaves the right panel on the chosen province.
+29. **"Pays" shows the province's basic yield,** not what it will pay this moon. The extra for its people is in the tooltip.
+30. **The latest action has a line of its own above the log,** so that a long end of a moon does not push it out of sight. The log has a heading for each date and shows the newest lines brighter.
+31. **The summary of a sleep lists all six provinces,** also those not held.
+32. **The account of the reign** has the rows of P17. Numbers at 0 are shown too; empty lists are not.
+33. **Data that cannot be used stops the game** at a screen with the errors.
+34. **The interface is built in five parts.** The order asked for at least two.
