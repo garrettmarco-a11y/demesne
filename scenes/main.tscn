@@ -1,9 +1,10 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene load_steps=9 format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/main_screen.gd" id="main"]
 [ext_resource type="Script" path="res://scripts/ui/play_area.gd" id="play"]
 [ext_resource type="Script" path="res://scripts/ui/map_view.gd" id="map"]
 [ext_resource type="Script" path="res://scripts/ui/tip_label.gd" id="tip"]
+[ext_resource type="Script" path="res://scripts/ui/action_card.gd" id="card"]
 
 [sub_resource type="StyleBoxFlat" id="panel"]
 content_margin_left = 12.0
@@ -190,6 +191,36 @@ theme_override_font_sizes/font_size = 14
 autowrap_mode = 3
 script = ExtResource("tip")
 
+[node name="StudyCard" type="VBoxContainer" parent="PlayArea/PlayRows/MiddleRow/LordPanel/LordPanelScroll/LordList"]
+unique_name_in_owner = true
+layout_mode = 2
+script = ExtResource("card")
+action_id = "study"
+
+[node name="MeditateCard" type="VBoxContainer" parent="PlayArea/PlayRows/MiddleRow/LordPanel/LordPanelScroll/LordList"]
+unique_name_in_owner = true
+layout_mode = 2
+script = ExtResource("card")
+action_id = "meditate"
+
+[node name="FortifyCard" type="VBoxContainer" parent="PlayArea/PlayRows/MiddleRow/LordPanel/LordPanelScroll/LordList"]
+unique_name_in_owner = true
+layout_mode = 2
+script = ExtResource("card")
+action_id = "fortify"
+
+[node name="StillnessCard" type="VBoxContainer" parent="PlayArea/PlayRows/MiddleRow/LordPanel/LordPanelScroll/LordList"]
+unique_name_in_owner = true
+layout_mode = 2
+script = ExtResource("card")
+action_id = "stillness"
+
+[node name="WaitCard" type="VBoxContainer" parent="PlayArea/PlayRows/MiddleRow/LordPanel/LordPanelScroll/LordList"]
+unique_name_in_owner = true
+layout_mode = 2
+script = ExtResource("card")
+action_id = "wait"
+
 [node name="MapArea" type="Control" parent="PlayArea/PlayRows/MiddleRow"]
 unique_name_in_owner = true
 layout_mode = 2
@@ -327,6 +358,42 @@ visible = false
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.478431, 0.419608, 1)
 autowrap_mode = 3
+
+[node name="HuntGentleCard" type="VBoxContainer" parent="PlayArea/PlayRows/MiddleRow/ProvincePanel/ProvincePanelScroll/ProvinceList"]
+unique_name_in_owner = true
+layout_mode = 2
+script = ExtResource("card")
+action_id = "hunt_gentle"
+
+[node name="HuntKillCard" type="VBoxContainer" parent="PlayArea/PlayRows/MiddleRow/ProvincePanel/ProvincePanelScroll/ProvinceList"]
+unique_name_in_owner = true
+layout_mode = 2
+script = ExtResource("card")
+action_id = "hunt_kill"
+
+[node name="BindFearCard" type="VBoxContainer" parent="PlayArea/PlayRows/MiddleRow/ProvincePanel/ProvincePanelScroll/ProvinceList"]
+unique_name_in_owner = true
+layout_mode = 2
+script = ExtResource("card")
+action_id = "bind_fear"
+
+[node name="BindBargainCard" type="VBoxContainer" parent="PlayArea/PlayRows/MiddleRow/ProvincePanel/ProvincePanelScroll/ProvinceList"]
+unique_name_in_owner = true
+layout_mode = 2
+script = ExtResource("card")
+action_id = "bind_bargain"
+
+[node name="BindAweCard" type="VBoxContainer" parent="PlayArea/PlayRows/MiddleRow/ProvincePanel/ProvincePanelScroll/ProvinceList"]
+unique_name_in_owner = true
+layout_mode = 2
+script = ExtResource("card")
+action_id = "bind_awe"
+
+[node name="BountyCard" type="VBoxContainer" parent="PlayArea/PlayRows/MiddleRow/ProvincePanel/ProvincePanelScroll/ProvinceList"]
+unique_name_in_owner = true
+layout_mode = 2
+script = ExtResource("card")
+action_id = "bounty"
 
 [node name="LogPanel" type="PanelContainer" parent="PlayArea/PlayRows"]
 unique_name_in_owner = true

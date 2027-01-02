@@ -1,7 +1,7 @@
 class_name MainScreen
 extends Control
 ## The whole screen: loads the data, asks for the lord's name, begins a game and
-## shows it. See hub specs, play-screen.md, P4 and P5.
+## shows it. See hub specs, play-screen.md, P4, P5 and P11.
 
 ## The only words outside the data, because they must show when names.json fails.
 const ERROR_HEADING := "The game data cannot be used."
@@ -30,6 +30,7 @@ func _ready() -> void:
 	_name_edit.text_changed.connect(func(_text: String) -> void: _refresh_start_screen())
 	_name_edit.text_submitted.connect(func(_text: String) -> void: _begin())
 	_begin_button.pressed.connect(_begin)
+	_play_area.action_pressed.connect(_act)
 	names.load_file()
 	check_data()
 
@@ -76,6 +77,22 @@ func _begin() -> void:
 	refresh()
 	_start_screen.hide()
 	_play_area.show()
+
+
+func _act(action_id: String, args: Dictionary) -> void:
+	var result := engine.act(action_id, args)
+	if not result["ok"]:
+		_play_area.show_refusal(action_id, args, result["reason"])
+		refresh()
+		return
+	_after_call(result["entries"], true)
+
+
+## Shows what came of a call to the engine, in the order of play-screen.md P11.
+## The log and the play area come last, so that nothing is given away early.
+func _after_call(entries: Array, is_action: bool) -> void:
+	_play_area.add_entries(entries, is_action)
+	refresh()
 
 
 func _refresh_start_screen() -> void:
