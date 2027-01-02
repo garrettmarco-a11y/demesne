@@ -134,8 +134,8 @@ Always in this order. A step with nothing to do is passed over.
 | 2 | Income | `provinces.md` |
 | 3 | Rumour | `suspicion-and-hunters.md` |
 | 4 | The event of August 986, if this was that moon | `events.md` |
-| 5 | The calendar moves on one month: `months_passed` and `waking_moons_ended` rise by 1. Then fading, then growth, if due (R4) | this spec; fading `suspicion-and-hunters.md`; growth `provinces.md` |
-| 6 | Hunters, if due | `suspicion-and-hunters.md` |
+| 5 | If any province is at 10 Suspicion, the one that will send hunters is noted. Then the calendar moves on one month: `months_passed` and `waking_moons_ended` rise by 1. Then fading, then growth, if due (R4) | this spec; fading `suspicion-and-hunters.md`; growth `provinces.md` |
+| 6 | Hunters, if a sender was noted in step 5 | `suspicion-and-hunters.md` |
 | 7 | Other events, if due. The game ends here if an ending has been reached | `events.md`; endings this spec |
 | 8 | Forced Nemișcarea, if due | `stillness.md` |
 
@@ -145,7 +145,8 @@ After step 8: if `sleep_chosen` is true or a sleep is forced, one sleep begins
 Details the engine must get right:
 
 - **Step 4** runs before the calendar moves, so the event of August 986 is due while `months_passed` is 2. The engine asks the event rules only for events tied to a date. No other event is asked for here, and events tied to a date are asked for nowhere else. The engine does not name the event; the date is in the data. If August 986 was a moon asleep, the event never happens. If the lord enters Nemișcarea during August, that moon is a waking moon and the event does happen.
-- **Step 6** looks at Suspicion after step 5 has faded it. There is at most one visit in one moon end, even if more than one province is at 10.
+- **Step 5** chooses the sender before anything fades, so fading never turns hunters away. Nothing stops play between steps 5 and 6, so the sender need not be kept in the state; while the hunters wait it is in `pending_info`.
+- **Step 6** does not look at Suspicion again. There is at most one visit in one moon end, even if more than one province is at 10.
 - **Step 8** reads `starving_moons` as step 1 left it. Blood gained in steps 4, 6 or 7 does not cancel a forced sleep.
 
 ### R9. Step 7 in full
@@ -182,9 +183,8 @@ A step already done is never done again. One `choose` can return with a new
 `pending`: answering the hunters may lead straight to an event.
 
 If an event and the hunters fall in the same moon end, the order is: the event
-of August 986 (step 4), the hunters (step 6), every other event (step 7). With
-the Stage 1 numbers the first two cannot meet: August's end also fades
-Suspicion, so no province is still at 10 at step 6.
+of August 986 (step 4), the hunters (step 6), every other event (step 7). All
+three can happen in one moon end.
 
 ### R11. A sleep and a moon asleep
 
@@ -197,7 +197,7 @@ Each moon asleep, in this order:
 
 | Part | What happens | Owner of the rule |
 |---|---|---|
-| a | Step 5: `months_passed` and `reign.moons_asleep` rise by 1. Then fading, then growth, if due (R4) | this spec; `suspicion-and-hunters.md`; `provinces.md` |
+| a | The calendar part of step 5, with no sender noted: `months_passed` and `reign.moons_asleep` rise by 1. Then fading, then growth, if due (R4) | this spec; `suspicion-and-hunters.md`; `provinces.md` |
 | b | The loss of Grip, if due, then the loss of Blood, if due | `stillness.md` |
 | c | The roll for discovery. If discovered, hunters come and are resolved without a choice | `stillness.md` |
 
@@ -477,7 +477,7 @@ Showing an event or the hunters draws nothing; the draw is made in `choose`.
 
 ## 9. Edge cases
 
-- **The 36th waking moon ends with hunters due.** Step 5 makes the count 36. Step 6 still runs: the hunters come and the player answers. If the lord is destroyed, the ending is `ending_destroyed`. If not, due events are shown and then the ending is `ending_time`. This needs a game with some sleep in it: with none, `months_passed` becomes 36 in the same step, Suspicion fades to 9 at most, and no hunters come.
+- **The 36th waking moon ends with hunters due.** Step 5 makes the count 36. Step 6 still runs: the hunters come and the player answers. If the lord is destroyed, the ending is `ending_destroyed`. If not, due events are shown and then the ending is `ending_time`.
 - **The sixth province is taken with the first action of a moon.** The game ends inside that `act` with `ending_demesne`. `actions_left` stays 2, no event is shown, no step of the moon end runs, and the date and `waking_moons_ended` do not move.
 - **An event and the hunters in the same moon end.** Hunters first, at step 6, then the event, at step 7. Each is its own stop. If the hunters destroy the lord, the event is not shown.
 - **Nemișcarea is chosen on the 36th waking moon.** The moon ends in the normal order. At step 7 the count is 36 and the game ends with `ending_time`. The sleep never begins and `reign.sleeps` does not change. A forced sleep on that moon is the same.
@@ -516,7 +516,7 @@ fields it needs.
 | T11 | R8 | `months_passed` 2, `waking_moons_ended` 2, `blood` 5, home Suspicion 3; quiet but `gates_of_trajan` | Three waits | Stopped at step 4 with `months_passed` 2, Iron 3, Suspicion 3. `choose(2)`: `months_passed` 3, Suspicion 2, and the event is not shown again |
 | T12 | R8 | `months_passed` 1, `waking_moons_ended` 1, `tether` 7; quiet but `gates_of_trajan` | `stillness` | August passes asleep: `months_passed` 3, the event is never shown |
 | T13 | R8 | As T12 with `months_passed` 2, `waking_moons_ended` 2 | `stillness` | The event shows at step 4. `choose(2)`: the sleep follows, `months_passed` 4 |
-| T14 | R8 | `blood` 5. Home Suspicion 10: once with `months_passed` and `waking_moons_ended` 2, once with both 0 | Three waits | With 2: fades to 9, no hunters. With 0: `pending` `hunters` |
+| T14 | R8 | `blood` 5. Home Suspicion 10: once with `months_passed` and `waking_moons_ended` 2, once with both 0 | Three waits | `pending` `hunters` both times. With 2, home has faded to 9, and the `fading` entry comes before `hunters_came`. With 0, home is 10 |
 | T15 | R8, R11 | `blood` 1, `starving_moons` 2, `tether` 7, draw `[11, 100]` | Three waits | A sleep of one moon: `months_passed` 2, `reign.sleeps` 1, `actions_left` 3 |
 | T16 | R8, R11 | As T15 | `stillness` with the first action | The same: exactly one sleep |
 | T17 | R8 | `blood` 1, `starving_moons` 2, `tether` 7; quiet but `the_starving`; draw `[11, 100]` | Three waits, `choose(0)` with `food` 2 | The sleep still happens, though Blood rose to 1 at step 7 |
@@ -566,7 +566,7 @@ Chosen by the analyst:
 
 5. **Tether 0 inside a moon end.** The sleep is meant to come "at once", yet the moon's steps are fixed. Here steps 2 to 6 still run, and at step 7 the lord is shown no event. Otherwise `mirror_night` could give back the Tether that had already run out.
 6. **Events at the end of the 36th moon** are shown before time runs out, because step 7 puts events before the ending.
-7. **Hunters can never come at the end of a moon that fades Suspicion,** every third one, because step 5 lowers every province to 9 or less before step 6 looks. This follows from the order in `hub/decisions.md` and is kept. The owner may want hunters before fading.
+7. **Hunters and fading.** Settled by the owner on 2027-01-01: hunters are judged before Suspicion fades.
 8. **A forced sleep is not cancelled** by Blood gained later in the same moon end.
 9. **Events during a sleep.** None is asked for until the lord wakes. Then the due ones are shown before the new moon's first action.
 10. **The closing date** is the month about to begin when the game ends at step 7, and the current month otherwise. For Ataraxia it is the date of falling asleep.
