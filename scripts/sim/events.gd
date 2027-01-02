@@ -1,7 +1,11 @@
 class_name SimEvents
 extends RefCounted
 ## The events and ending texts of the game: loads the data file, checks all of
-## it, and hands out the texts. The rule numbers (E8 and so on) are those of the events spec.
+## it, hands out the texts, says which event is due and carries out its choices.
+## The rule numbers (E8 and so on) are those of the events spec.
+##
+## The engine is passed in where it is needed and never stored, so that the two
+## objects do not keep each other alive.
 ##
 ## The rules here know the types an event is made of, never an event's id.
 
@@ -10,7 +14,18 @@ const DEFAULT_FILE_NAME := "events.json"
 const CHECKED := ["any", "step_7", "step_4"]
 const ATTRIBUTES := ["body", "mind", "soul"]
 const COST_WHATS := ["iron", "food", "blood"]
+## The numbers that the engine keeps. The others are the lord's.
+const STORES := ["iron", "food"]
 const CHOICES_PER_EVENT := 3
+
+## The places where the engine asks for events, and the `checked` values that
+## count at each (E3).
+const CHECKED_AT := {
+	"action": ["any"],
+	"step_4": ["step_4"],
+	"step_7": ["any", "step_7"],
+	"waking": ["any"],
+}
 
 ## The keys each condition type must have besides `type` (E8).
 const CONDITION_KEYS := {
@@ -57,6 +72,11 @@ const MAX_WHOLE := 9007199254740992.0
 ## One line for each problem found by the latest load. Empty if all is well.
 var errors: Array = []
 
+## Ids of the events shown in this game, in the order shown (E4).
+var happened: Array = []
+## Province of the latest successful hunt to the death, or "". The engine sets it.
+var last_kill_province := ""
+
 var _events: Array = []
 var _endings: Dictionary = {}
 var _file_name := DEFAULT_FILE_NAME
@@ -93,6 +113,178 @@ func event(id: String) -> Dictionary:
 ## The text of an ending with the year filled in, or "" if there is no such ending.
 func ending_text(ending_id: String, year: int) -> String:
 	return str(_endings.get(ending_id, "")).replace(YEAR_MARK, str(year))
+
+
+## Forgets what happened in the last game. The loaded data stays.
+func start_game() -> void:
+	happened = []
+	last_kill_province = ""
+
+
+# --- Playing. `engine` is the game's SimEngine, or a test's stand-in for it. ---
+
+
+## The id of the first event due at a place of CHECKED_AT, or "". Changes nothing.
+func next_due(engine, place: String) -> String:
+	if not CHECKED_AT.has(place):
+		push_error("SimEvents.next_due: unknown place %s" % place)
+		return ""
+	for entry in _events:
+		if (
+			not entry["id"] in happened
+			and entry["checked"] in CHECKED_AT[place]
+			and _is_true_now(engine, entry["condition"])
+		):
+			return entry["id"]
+	return ""
+
+
+## Marks the event as happened, logs that it is shown, and returns what the
+## engine keeps as `pending_info`.
+func open(engine, id: String) -> Dictionary:
+	var entry := event(id)
+	if entry.is_empty():
+		push_error("SimEvents.open: unknown event %s" % id)
+		return {}
+	var province := last_kill_province if entry["condition"]["type"] == "killed" else ""
+	happened.append(id)
+	engine.note("event_shown", province, id)
+	return {"event": id, "province": province, "choices": choices(engine, id)}
+
+
+## The event's choices as they are in `pending_info`, worked out from the state
+## now. Changes nothing.
+func choices(engine, id: String) -> Array:
+	var result := []
+	for choice in event(id).get("choices", []):
+		var reason := _reason_against(engine, choice)
+		var odds := _choice_chance(engine, choice)
+		result.append({
+			"available": reason == "",
+			"reason": reason,
+			"chance": odds["chance"],
+			"parts": odds["parts"],
+		})
+	return result
+
+
+## Carries out a choice of the open event: parts 1 to 4 of E7. The engine has
+## already made sure that the choice exists and is available.
+func resolve(engine, index: int) -> void:
+	var id: String = engine.pending_info["event"]
+	var that_province: String = engine.pending_info["province"]
+	var choice: Dictionary = event(id)["choices"][index]
+
+	# Everything that the state decides is settled before anything changes.
+	var provinces_of := {}
+	for target in TARGETS:
+		provinces_of[target] = target_provinces(engine, target, that_province)
+	var chance: int = _choice_chance(engine, choice)["chance"]
+
+	for cost in choice.get("costs", []):
+		_change_number(engine, cost["what"], -cost["amount"], id)
+	var outcome := "success"
+	if choice.has("check") and not engine.roll(chance, id, that_province):
+		outcome = "failure"
+	for effect in choice[outcome]:
+		_apply(engine, effect, provinces_of, id)
+
+
+## Ids of the provinces a target stands for now, in list order (E10).
+func target_provinces(engine, target: String, that_province: String = "") -> Array:
+	var map: SimMap = engine.map
+	var found := ""
+	match target:
+		"every_held":
+			return map.held_ids()
+		"that_province":
+			found = that_province
+		"home":
+			found = map.home_id()
+		"highest_suspicion":
+			found = map.most_suspected()
+		"weakest_held":
+			found = map.weakest_held()
+		_:
+			push_error("SimEvents.target_provinces: unknown target %s" % target)
+	return [] if found == "" else [found]
+
+
+## Whether a condition (E8) holds in the state as it is now.
+func _is_true_now(engine, condition: Dictionary) -> bool:
+	var map: SimMap = engine.map
+	var value := 0
+	match condition["type"]:
+		"date":
+			var today: Dictionary = engine.date()
+			return today["year"] == condition["year"] and today["month"] == condition["month"]
+		"killed":
+			value = engine.reign["killed"]
+		"held":
+			value = map.held_ids().size()
+		"suspicion":
+			value = map.provinces[map.most_suspected()]["suspicion"]
+		"value":
+			value = _number(engine, condition["name"])
+		"slept":
+			value = engine.reign["longest_sleep"]
+	if condition.has("at_most"):
+		return value <= condition["at_most"]
+	return value >= condition["at_least"]
+
+
+## The id of the reason the choice cannot be paid for, or "" if it can (E6).
+func _reason_against(engine, choice: Dictionary) -> String:
+	for cost in choice.get("costs", []):
+		if _number(engine, cost["what"]) < cost["amount"]:
+			return "not_enough_" + cost["what"]
+	return ""
+
+
+## The chance and its parts (E5), or -1 and none for a choice without a check.
+func _choice_chance(engine, choice: Dictionary) -> Dictionary:
+	if not choice.has("check"):
+		return {"chance": -1, "parts": []}
+	var attribute: String = choice["check"]["attribute"]
+	var value := _number(engine, attribute)
+	return SimLord.work_out_chance([
+		{"label": "Base", "value": SimBalance.EVENT_CHECK_BASE},
+		{
+			"label": "%s %d" % [attribute.capitalize(), value],
+			"value": SimBalance.EVENT_CHECK_PER_ATTRIBUTE * value,
+		},
+		{"label": "This choice", "value": choice["check"]["modifier"]},
+	])
+
+
+func _apply(engine, effect: Dictionary, provinces_of: Dictionary, why: String) -> void:
+	var map: SimMap = engine.map
+	match effect["type"]:
+		"change":
+			_change_number(engine, effect["what"], effect["amount"], why)
+		"change_province":
+			for province in provinces_of[effect["target"]]:
+				match effect["what"]:
+					"grip":
+						map.change_grip(province, effect["amount"], why)
+					"suspicion":
+						map.change_suspicion(province, effect["amount"], why)
+					"people":
+						map.change_people(province, effect["amount"], why)
+		"wound":
+			engine.lord.wound(why)
+
+
+## A number of the stores or of the lord, by its name in the data.
+func _number(engine, what: String) -> int:
+	return engine.get(what) if what in STORES else engine.lord.get(what)
+
+
+func _change_number(engine, what: String, amount: int, why: String) -> void:
+	if what in STORES:
+		engine.change_store(what, amount, why)
+	else:
+		engine.lord.change(what, amount, why)
 
 
 func _reset(file_name: String) -> void:
