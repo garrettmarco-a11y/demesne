@@ -80,6 +80,20 @@ func click_at(point: Vector2) -> void:
 	await frame()
 
 
+## Turns the wheel so many times at a point, up or down.
+func wheel_at(point: Vector2, button: MouseButton, times: int) -> void:
+	_send_move(point)
+	for i in times:
+		for pressed: bool in [true, false]:
+			var event := InputEventMouseButton.new()
+			event.position = point
+			event.global_position = point
+			event.button_index = button
+			event.pressed = pressed
+			viewport.push_input(event, true)
+	await frame()
+
+
 func move_to(point: Vector2) -> void:
 	_send_move(point)
 	await frame()
