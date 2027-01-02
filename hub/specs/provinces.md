@@ -409,13 +409,25 @@ may leave an event pending; that is expected.
 | T13 | Becoming held | Mehedinți at 5, fear, seed for a roll of 1: Grip 7, held, Dolj and Oltenia Plains within reach, "Mehedinți is yours." logged straight after the Grip entry |
 | T14 | Unavailable | No chance. Set up each row of section 5 and check the exact text in `options()` or the refusal of `act`. Then check that `act` changed no state, no `rng.state`, no actions left and no log. Include every way at maximum Grip, and awe at 0 Blood |
 | T15 | Order of reasons | No chance. Dolj at the start with no Iron, Food or Blood gives "Out of reach" for all three ways. Mehedinți at 10 with no Blood gives the maximum Grip text for awe |
-| T16 | Payment | No chance. With 2 Iron and 1 Food, paying Iron is available and paying Food is not, with its text. With `pay` missing, `act` refuses and takes nothing |
+| T16 | Payment | No chance. With 2 Iron and 1 Food, paying Iron is available and paying Food is not, with its text. With both at 2, both are available. With `pay` missing, `act` refuses and takes nothing |
 | T17 | Income | No draw (compare `rng.state`). Run the income step alone with each line of the income table, and all six held for 6 Iron and 3 Food. A province not held pays nothing |
 | T18 | Growth | No draw. Run the yearly growth step alone three times: 105, 110, 115. Also 1, 19, 20, 39 and 40. Provinces not held grow as well |
 | T19 | Growth once a year | Ending moons through the engine involves other rolls, so check only people: unchanged at `months_passed` 11, grown at 12, unchanged at 13. Alternatively call the calendar step alone |
 | T20 | Limits of people | No chance. At 10, a loss of 15 leaves 1 and logs −9. At 1, a loss of 1 leaves 1 and logs nothing. At 1,000,000,000 growth changes nothing |
 | T21 | Log | For each row of section 8, cause it as in the tests above and compare the whole text |
 | T22 | No names in the rules | Search `scripts/sim/*.gd` for the six ids and the six display names, as whole words (so that "bolt" does not match `olt`), and find none |
+| T23 | Starting state | No chance. After `new_game`: 100 people in all six, Grip 9 in the home province and 0 in the others, and only the home province held |
+| T24 | Wounded and Starving do not matter | For each way in Mehedinți, at the starting attributes and Tether 7: set `wounded` true, then separately Blood 0, then both. The chance and parts in `options()` equal those with neither (35), awe's included although it is unavailable at 0 Blood. Then with `wounded` true and with Blood 0, fear with a seed for a roll of 35 succeeds and with a seed for 36 fails |
+| T25 | Fear at full Suspicion | Mehedinți with Suspicion 10. Fear is available. Seed for a roll of 35: Grip +2, Suspicion still 10, and no Suspicion entry. Seed for 36: Grip and Suspicion unchanged, and the only entry of this spec is the result of the roll |
+| T26 | Awe with the last Blood | Blood 1, Mehedinți. Awe is available. Seed for a roll of 35: Blood 0, Grip +2. Seed for 36: Blood 0, Suspicion +1 |
+| T27 | Binding a held province | The home province at 9 (chance 30), fear, seed for a roll of 30: Grip 11, and no "is yours" entry. Seed for 31: Grip 9 |
+| T28 | Near the maximum, by awe and bargain | Mehedinți at 9, seed for a roll of 1. Awe: Grip 10, Blood −1, and the log says +1. Bargain: Grip 10, full cost |
+| T29 | Order of one attempt | Filter the log to the entries of section 8. Fear that makes Mehedinți held (Grip 5, seed for 1): roll, Suspicion, Grip, held. Awe that works (seed for 35): Blood, roll, Grip. Awe that fails (seed for 36): Blood, roll, Suspicion. Bargain that works (seed for 35): cost, roll, Grip |
+| T30 | Chance fixed before the cost | For bargain with exactly 2 Iron and awe with exactly 1 Blood, the chance in the roll's entry equals the chance `options()` gave just before `act`. Any seed |
+| T31 | Several losses in one step | No chance. Dolj 5, Gorj 9, Mehedinți 7, home 9. Take 1 from every province in list order through the Grip function. Dolj, Gorj and Mehedinți are lost, each judged on its own Grip, and the log gives a Grip entry and then a lost entry for each, in that order. The home province stays 9 with no entry |
+| T32 | Income details | No draw. Run the income step alone. With all six held, the entries are in list order and Oltenia Plains has none. A made-up goods province with yield 1 and 100 people pays 1 Iron, and its entry does not mention Food. With 1,000,000 Iron and only the home province held, Iron becomes 1,000,003 |
+| T33 | Asleep: growth but no income | Set `months_passed` 10, Tether 10 and Blood 5, with only the home province held and its Suspicion 0. Seed 1, then `stillness`: one waking moon ends, and one moon is slept. While `pending` is not empty, `choose` the first available choice. At `months_passed` 12 the log has exactly one growth entry and exactly one income entry for the home province. Compare only these, because events may change other numbers whatever the seed |
+| T34 | Numbers | No chance. Every constant in section 9 exists in `SimBalance` with the value given |
 
 ## Open questions
 
@@ -426,7 +438,8 @@ Each is the analyst's choice where the owner's words leave room.
    It also means that killing the last person leaves the number at 1. The
    alternative is 0, with rules for an empty province.
 2. **Most people: 1,000,000,000.** Added only to prevent an overflow in games with
-   many long sleeps. Without it, growth goes wrong after about 700 years.
+   many long sleeps. Without it, growth goes wrong in year 771, when
+   people × 5 no longer fits.
 3. **Income for the people is not otherwise capped.** A province reaches 1,054
    people after 50 years of growth and then pays 19 extra each moon. That follows
    from the rules as written. The owner may want to look at it after playing.
@@ -445,3 +458,26 @@ Each is the analyst's choice where the owner's words leave room.
     shared list does not give them.
 12. **All player texts and log lines** in sections 5 and 8 are drafts that the owner
     may rewrite.
+13. **Fear stays available at full Suspicion,** where it costs the player no further
+    Suspicion. A province that suspicious already risks bringing hunters at the end
+    of the moon, so no special rule is added. The alternative is to refuse it, as at
+    maximum Grip.
+14. **Suspicion is applied and logged before Grip,** so the log ends with what was
+    won. Nothing else depends on the order.
+15. **Only one reason is shown** when several apply: the first in the order of the
+    table in section 5. That order goes from the game, to the province, to the cost.
+16. **Any held province can be bound further, Severin included,** up to its maximum.
+17. **Limits cut a change short and do not refuse it.** One below the maximum, fear
+    and awe give +1 for the full cost and the full Suspicion.
+18. **Starting Grip** is exactly what is needed at home, and 0 elsewhere.
+    `hub/decisions.md` gives only Severin's minimum.
+19. **Gaining or losing a province takes effect at once,** not at the end of the moon.
+20. **The player always names the payment** for a bargain, even when only one can be
+    afforded.
+21. **Awe may spend the last Blood,** and being Wounded or Starving changes no
+    binding chance.
+22. **The chance is shown even when a way is unavailable,** with its parts, and a
+    "Limit" part when 5 or 95 applies.
+23. **Every Stage 1 province grows,** held or not.
+24. **What the log leaves out or joins:** no entry when nothing changed or a province
+    pays nothing, and one growth entry for the whole year.
