@@ -1,7 +1,8 @@
 class_name SimMap
 extends RefCounted
-## The provinces: loads and checks provinces.json, and holds each loaded
-## province's data and state. See hub specs, map.md sections 2 (M3 to M5).
+## The provinces: loads and checks provinces.json, holds each loaded province's
+## data and state, and applies the rules that concern only them. See hub specs,
+## map.md (M3 to M5), provinces.md and suspicion-and-hunters.md (S1 to S4).
 ## It never touches the image; MapPicker does.
 
 const FILE_LABEL := "provinces.json"
@@ -21,6 +22,9 @@ var ids: Array[String] = []
 var provinces: Dictionary = {}
 ## Every region of the file, loaded or not, in file order.
 var regions: Array[Dictionary] = []
+## Called with each log entry (time-and-moon.md, R20) as one Dictionary without
+## `months_passed`, which the engine adds. If not valid, nothing is logged.
+var log_entry: Callable
 
 
 func load_file(path: String = "res://assets/data/provinces.json") -> Array[String]:
@@ -55,6 +59,167 @@ func load_text(text: String) -> Array[String]:
 	else:
 		map_size = Vector2i.ZERO
 	return errors
+
+
+## The state at the start of a game. Logs nothing.
+func start_game() -> void:
+	for id in ids:
+		var province: Dictionary = provinces[id]
+		province["people"] = SimBalance.PEOPLE_START
+		province["grip"] = _grip_min(id)
+		province["suspicion"] = SimBalance.SUSPICION_MIN
+
+
+func home_id() -> String:
+	for id in ids:
+		if provinces[id]["home"]:
+			return id
+	return ""
+
+
+func grip_needed(id: String) -> int:
+	var defence: int = provinces[id]["defence"]
+	return SimBalance.GRIP_NEEDED_BASE + SimBalance.GRIP_NEEDED_PER_DEFENCE * defence
+
+
+func grip_max(id: String) -> int:
+	return grip_needed(id) + SimBalance.GRIP_ABOVE_NEEDED_MAX
+
+
+func is_held(id: String) -> bool:
+	return provinces[id]["grip"] >= grip_needed(id)
+
+
+func held_ids() -> Array[String]:
+	return ids.filter(is_held)
+
+
+## Held, or next to a held province.
+func in_reach(id: String) -> bool:
+	if not provinces.has(id):
+		return false
+	return is_held(id) or provinces[id]["neighbors"].any(is_held)
+
+
+## The one way Grip changes in a game. Returns the real change after limits.
+func change_grip(id: String, amount: int, why: String) -> int:
+	var was_held := is_held(id)
+	var changed := _change(id, "grip", amount, _grip_min(id), grip_max(id), why)
+	if is_held(id) != was_held:
+		_log({
+			"kind": "note",
+			"what": "province_lost" if was_held else "province_gained",
+			"province": id,
+			"why": why,
+		})
+	return changed
+
+
+## The one way people change in a game. Returns the real change after limits.
+func change_people(id: String, amount: int, why: String) -> int:
+	return _change(id, "people", amount, SimBalance.PEOPLE_MIN, SimBalance.PEOPLE_MAX, why)
+
+
+## The one way Suspicion changes in a game. Returns the real change after limits.
+func change_suspicion(id: String, amount: int, why: String) -> int:
+	return _change(id, "suspicion", amount,
+			SimBalance.SUSPICION_MIN, SimBalance.SUSPICION_MAX, why)
+
+
+## What each held province pays now, without those that pay nothing. The engine
+## adds it to the stores and logs it.
+func income() -> Array[Dictionary]:
+	var paid: Array[Dictionary] = []
+	for id in held_ids():
+		var province: Dictionary = provinces[id]
+		var people_above: int = maxi(0, province["people"] - SimBalance.INCOME_PEOPLE_FREE)
+		@warning_ignore("integer_division")
+		var steps := people_above / SimBalance.INCOME_PEOPLE_STEP
+		var total: int = province["yield"] + steps * SimBalance.INCOME_PER_STEP
+		if total == 0:
+			continue
+		var iron := 0
+		match province["resource"]:
+			"iron":
+				iron = total
+			"goods":
+				# Half of each; the odd one is Iron.
+				@warning_ignore("integer_division")
+				iron = (total + 1) / 2
+		paid.append({"province": id, "iron": iron, "food": total - iron})
+	return paid
+
+
+## One year's growth of every province, held or not.
+func grow() -> void:
+	for id in ids:
+		var people: int = provinces[id]["people"]
+		@warning_ignore("integer_division")
+		change_people(id, people * SimBalance.GROWTH_PERCENT / 100, "growth")
+
+
+## Suspicion fades once in every province, held or not.
+func fade() -> void:
+	for id in ids:
+		change_suspicion(id, -SimBalance.FADE_AMOUNT, "fading")
+
+
+## The chance of a rumour in each held province, in percent. It has no limits.
+func rumour_chance() -> int:
+	var counted := maxi(0, held_ids().size() - SimBalance.RUMOUR_FREE_PROVINCES)
+	return SimBalance.RUMOUR_CHANCE_PER_PROVINCE * counted
+
+
+## The first province in list order with the highest Suspicion, whatever it is.
+func most_suspected() -> String:
+	var found := ""
+	for id in ids:
+		if found == "" or provinces[id]["suspicion"] > provinces[found]["suspicion"]:
+			found = id
+	return found
+
+
+## The held province, other than home, with the least Grip above what it needs,
+## the first in list order if several are equal. "" if there is none.
+func weakest_held() -> String:
+	var found := ""
+	var least := 0
+	for id in held_ids():
+		if provinces[id]["home"]:
+			continue
+		var above: int = provinces[id]["grip"] - grip_needed(id)
+		if found == "" or above < least:
+			found = id
+			least = above
+	return found
+
+
+## Home never falls below what it needs, so it is never lost.
+func _grip_min(id: String) -> int:
+	return grip_needed(id) if provinces[id]["home"] else SimBalance.GRIP_MIN
+
+
+func _change(id: String, what: String, amount: int, lowest: int, highest: int,
+		why: String) -> int:
+	var before: int = provinces[id][what]
+	var now := clampi(before + amount, lowest, highest)
+	if now == before:
+		return 0
+	provinces[id][what] = now
+	_log({
+		"kind": "change",
+		"what": what,
+		"province": id,
+		"change": now - before,
+		"now": now,
+		"why": why,
+	})
+	return now - before
+
+
+func _log(entry: Dictionary) -> void:
+	if log_entry.is_valid():
+		log_entry.call(entry)
 
 
 func _clear() -> void:
