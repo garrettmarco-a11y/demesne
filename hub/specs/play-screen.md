@@ -94,7 +94,7 @@ written `group.name`. `UiNames` offers:
 
 - All are replaced in **one** pass, so that a value which itself contains braces is shown as it is. Do not use `String.format`: it looks inside the values it has just put in *(measured)*. A lord may be called `{blood}`.
 - A number that belongs to a rule is never typed into a text. It is written as its constant.
-- A value for a change is written with its sign, `+3` or `-2`, with a plain hyphen.
+- A value for a change, `{change}`, is written with its sign, `+3` or `-2`, with a plain hyphen. `{n}` is its size without a sign.
 - If the caller also gives the value `count` as 1, and the key with `.one` added exists, that text is used: `sleep.length` and `sleep.length.one`.
 
 ## P2. Fixed terms
@@ -143,13 +143,23 @@ Reasons, log sentences and window texts written in other specs are copied into
 
 `hub/decisions.md` ("Corrections the specs need") rules that options, choices
 and log entries carry **ids**, in the form of `time-and-moon.md` (R18 to R20),
-and that the sentences are the interface's. The ids of some reasons and of the
-notes for a province gained and lost come with the revision of those specs. Part
-C therefore waits for it, and uses the ids found there.
+and that the sentences are the interface's. It also rules that the sentences in
+`lord-and-actions.md`, `provinces.md` and `stillness.md` are **kept**. They are
+copied word for word. Where an entry does not carry what a sentence needs, only
+that part is left out; Open questions 17 lists every such place.
+
+The ids of some reasons and of the notes for a province gained and lost come
+with the revision of those specs. Part C therefore waits for it, and uses the
+ids found there.
 
 **Looking up a reason:** `reason.<action>.<id>`, then `reason.<id>`. Two actions
 can share an id and word it differently, as `bounty` and the hunts do for a
 province out of reach.
+
+Three specs word the reasons for a game that is over and for a choice that is
+waiting. `reason.game_over` and `reason.choice_pending` have the texts of
+`lord-and-actions.md` 4. The three binds have those of `provinces.md` 5, under
+`reason.<action>.<id>`.
 
 Values a reason may use: `{iron}`, `{food}` and `{blood}` (what the lord has),
 `{grip}` and `{province}` (the chosen province), `{attribute}` (the one
@@ -200,7 +210,7 @@ about 11 pixels high.
 +---------------+----------------------------------------------+---------------+
 | Last action: You feed gently in Severin. ...                                 |
 | June 986                                                                     | 160
-|   You feed gently in Severin. Rolled 40, needed 65 or less. Blood +1, now 3. |
+|   You feed gently in Severin. Blood +1, now 3. Rolled 40, needed 65 or less. |
 +------------------------------------------------------------------------------+
       300                        780, takes the rest                  360
 ```
@@ -331,7 +341,7 @@ Tooltips:
 | `SleepChanceLabel` | `sleep.chance`, or `sleep.no_chance` at 0 | `sleep_preview().chance` |
 
 The three `sleep.` texts are those of `stillness.md` S12 for length and chance,
-with the chance always called a chance **each moon**.
+word for word. Its fourth, "Always", ends the tooltip `tip.sleep`.
 
 | Node | Key | Text |
 |---|---|---|
@@ -342,7 +352,7 @@ with the chance always called a chance **each moon**.
 | `TetherLabel` | `tip.tether` | What still ties you to the living. The less is left, the longer you sleep in {term:stillness}. With none you do not wake to anything you knew. |
 | `WoundLabel` | `tip.wounded` | The tooltip in `suspicion-and-hunters.md` ("What the player sees"). None when not wounded |
 | `StarvingLabel` | `tip.starving` | Moons in a row that ended without {term:blood}. At {STILLNESS_STARVING_LIMIT}, {term:stillness} takes you. |
-| `SleepLengthLabel`, `SleepChanceLabel` | `tip.sleep` | How long {term:stillness} would last if it began now. This moon ends first, and what happens in it can change both numbers. |
+| `SleepLengthLabel`, `SleepChanceLabel` | `tip.sleep` | How long {term:stillness} would last if it began now. This moon ends first, and what happens in it can change both. |
 
 # Part C: the actions and the log
 
@@ -388,7 +398,7 @@ from anything else.
 
 **The parts** are written in the order given: `label value`, separated by commas.
 The first value has no sign and the others have one, 0 included:
-"Base 40, Body 5 +25, At most 70 -2". A label is shown as it is, unless
+"Base 40, Mind 8 +32, At most 70 -2". A label is shown as it is, unless
 `names.json` has the key `part.<label>`; then that text is shown.
 
 | Key | Text |
@@ -475,7 +485,8 @@ changes nothing.
 2. Each entry gives the text of the **first key that exists**, as below. `n` is 2 for the second roll in a run, 3 for the third.
 3. **An empty text means "show nothing".** A missing key is a fault (P1).
 4. A run with no sentence makes no line. If it has one and the key `lead.<why>` exists, that text is put in front.
-5. The line's `months_passed` is that of its last entry.
+5. If the `why` is a hunt, `study` or `meditate`, the line ends with `log.rolled`, "Rolled {roll}, needed {chance} or less.", with the numbers of the **first** roll in the run. It comes last so that the sentences before it stay as their spec gives them. The other sentences have the roll in their own text.
+6. The line's `months_passed` is that of its last entry.
 
 | Entry | Keys, first to last |
 |---|---|
@@ -483,9 +494,18 @@ changes nothing.
 | `change` | `change.<why>.<what>.<result>`, with the result of the last roll before it in the run, if there is one; `change.<why>.<what>.<up or down>`, by the sign of the change; `change.<why>.<what>`; `change.<what>`; then `change.province` if `province` is not empty, otherwise `change.lord` |
 | `note` | `note.<why>.<what>`, `note.<what>` |
 
-Values: `{name}` (the text of `term.<what>`), `{change}` with its sign, `{now}`,
-`{province}` (display name), and from the last roll in the run `{chance}` and
-`{roll}`. For Grip also `{needed}`, from `SimMap`'s function.
+Values: `{name}` (the text of `term.<what>`), `{change}` with its sign, `{n}`
+without it, `{now}`, `{province}` (display name), and from the last roll in the
+run `{chance}` and `{roll}`. For Grip also `{needed}`, from `SimMap`'s function.
+If an entry has no province, `{province}` is that of the first entry in the run
+that has one; this serves costs and leads. Which of the `change` keys is used
+still depends on the entry's own `province`. An income entry always has its own.
+
+**Two causes are put together differently,** because their sentences in
+`provinces.md` 8 join several entries:
+
+- `income`: an Iron entry followed at once by a Food entry of the same province makes one sentence, `income.both`, with `{iron}` and `{food}`, the sizes of the two changes.
+- `growth`, outside a sleep: the whole run is one sentence, `growth.line`. Its `{list}` has one `growth.item` for each entry, in order, separated by "; ".
 
 ### The general keys
 
@@ -493,6 +513,8 @@ Values: `{name}` (the text of `term.<what>`), `{change}` with its sign, `{now}`,
 |---|---|
 | `change.lord` | {name} {change}, now {now}. |
 | `change.province` | {province}: {name} {change}, now {now}. |
+| `change.grip` | Grip on {province} {change}, now {now} ({needed} needed). |
+| `change.people` | People in {province} {change}, now {now}. |
 | `change.months_passed`, `change.waking_moons_ended`, `change.actions_left` | empty |
 | `roll.success`, `roll.failure` | The two sentences for a roll in `events.md` 6 |
 | `note.event_shown`, `note.game_over` | empty |
@@ -508,39 +530,46 @@ Values: `{name}` (the text of `term.<what>`), `{change}` with its sign, `{now}`,
 
 ### The keys for each cause
 
-Where another spec has a sentence, it is used. The change after it follows the
-general form or that spec's own.
+Where another spec has a sentence, it is used. "Its sentences" are those of the
+spec named in the row. In them `<Blood change>` and the like are
+"{name} {change}, now {now}.", and with a province
+"{name} in {province} {change}, now {now}.", as `lord-and-actions.md` 9 writes them.
 
 | `why` | Keys | Shown |
 |---|---|---|
-| `hunt_gentle`, `hunt_kill` | `roll.<why>.success`, `.failure` | The first sentence of the outcome in `lord-and-actions.md` 9, then `log.rolled` |
-| `hunt_kill` | `change.hunt_kill.suspicion.success`, `change.hunt_kill.people`, `change.hunt_kill.tether` | Its sentences for Suspicion, people and Tether. After a failed hunt Suspicion has the general form |
+| `hunt_gentle`, `hunt_kill` | `roll.<why>.success`, `.failure` | The first sentence of the outcome in `lord-and-actions.md` 9: "You feed gently in {province}.", "You feed to the death in {province}." or "Your prey gets away and talks." |
+| `hunt_gentle`, `hunt_kill` | `change.<why>.suspicion.failure` | Suspicion in {province} {change}, now {now}. |
+| `hunt_kill` | `change.hunt_kill.suspicion.success`, `change.hunt_kill.people`, `change.hunt_kill.tether` | Its sentences for Suspicion, people and Tether |
 | `hunt_kill` | `roll.hunt_kill.2.success` | empty; the Tether change says it |
 | `hunt_kill` | `roll.hunt_kill.2.failure` | You have taken a life and feel little. |
-| `study` | `roll.study.success`, `.failure` | Your study bears fruit. / You study and learn nothing new. Then `log.rolled` |
-| `meditate` | `roll.meditate.success`, `.failure` | Its two sentences, then `log.rolled` |
+| `study` | `roll.study.success` | empty; the change says it |
+| `study` | `change.study.body`, `.mind`, `.soul` | Your study of {name} bears fruit. {name} {change}, now {now}. |
+| `study` | `roll.study.failure` | You study and learn nothing new. |
+| `meditate` | `roll.meditate.success`, `.failure` | Its two sentences in `lord-and-actions.md` 9. The Tether change has the general form, which is the same as its own |
 | `wait` | `change.wait.actions_left` | You wait and do nothing. |
 | `stillness` | `change.stillness.actions_left` | You make ready to sleep. |
-| `bind_fear`, `bind_bargain`, `bind_awe` | `roll.…`, `change.<why>.iron`, `.food`, `.blood`, `.suspicion`, `.grip` | The sentences in `provinces.md` 8 |
-| `fortify`, `bounty` | `lead.<why>` | You fortify the hall. / You give bounty. |
+| `bind_fear`, `bind_bargain`, `bind_awe` | `roll.…`, `change.<why>.iron`, `.food`, `.blood`, `.suspicion`, `.grip` | The sentences in `provinces.md` 8, with its reasons, such as "bound by fear" |
+| `fortify` | `lead.fortify` | You fortify the hall. |
+| `bounty` | `lead.bounty`, `change.bounty.suspicion` | You give bounty in {province}. / {name} {change}, now {now}. |
 | `moon_end` | `change.moon_end.blood`, `.starving_moons.up`, `.starving_moons.down`, `.tether` | The sentences in `lord-and-actions.md` 9. "Up" is ending a moon Starving, "down" is being Starving no longer |
 | `moon_end` | `roll.moon_end.success`, `.failure` | empty |
-| `income` | `change.income.iron`, `.food` | {province} pays {change} {name}, now {now}. |
+| `income` | `change.income.iron`, `.food` | {province} pays {n} {name}. |
+| `income` | `income.both` | {province} pays {iron} {term:iron} and {food} {term:food}. |
 | `rumour` | `roll.rumour.success`, `.failure` | empty |
 | `rumour` | `change.rumour.suspicion` | The sentence in `suspicion-and-hunters.md` 4 |
 | `fading` | `lead.fading` | Time passes and people forget. |
-| `growth` | `lead.growth` | A year has passed and the people have grown. |
+| `growth` | `growth.line` | A year has passed and the people have grown: {list}. |
+| `growth` | `growth.item` | {province} {change}, now {now} |
 | `hunters` | `roll.hunters.success`, `.failure` | Its two sentences in `suspicion-and-hunters.md` 4 |
 | `sleep` | `roll.sleep.success`, `.failure` | empty |
 | `waking` | `change.waking.starving_moons` | empty. The line is "You wake.", then the Blood and the wound |
 | an event id | none | The general keys |
 
-`log.rolled` is "Rolled {roll}, needed {chance} or less." `UiLog` adds it after
-the first roll's sentence of a run whose `why` is a hunt, `study` or `meditate`.
-The other sentences have the roll in their own text.
-
 If nothing at all is left of a hunt but the roll, for example a gentle hunt with
-Blood already full, the line is the roll's sentence alone.
+Blood already full, the line is the roll's sentence and `log.rolled`.
+
+An income sentence does not give the new total, because its spec does not. The
+totals are at the top of the screen.
 
 ### A long sleep
 
@@ -549,7 +578,7 @@ the end of the entries), the `change` entries with the `why` `calendar`,
 `fading`, `growth` or `sleep` are first added together:
 
 - Those with the same `why`, `what` and `province` become one, with the sum of their changes and the last `now` and `months_passed`. It stands where the first one stood among its kind.
-- They make one line for each `why`, in the order fading, growth, sleep. Notes for a province lost are put at the end of the line for `sleep`.
+- They make one line for each `why`, in the order fading, growth, sleep, with the lead below and the general keys. The growth sentence above is not used here; `provinces.md` 8 leaves the years of a long sleep to be shortened. Notes for a province lost are put at the end of the line for `sleep`.
 - The leads are `lead.asleep.fading` "While you slept, people forgot.", `lead.asleep.growth` "While you slept, the people multiplied." and `lead.asleep.sleep` "While you slept, the years took their share.".
 - Everything else, such as hunters, is left as it is and comes after these.
 
@@ -567,11 +596,11 @@ June 986
 You wake in your hall. They already know to bar their doors.
 You wait and do nothing.
 You wait and do nothing.
-You feed to the death in Severin. Rolled 40, needed 65 or less. Blood +3, now 5. Someone is missed. Suspicion in Severin +2, now 2. The one you fed on is dead. People in Severin -1, now 99. You have taken a life. Tether -1, now 6.
+You feed to the death in Severin. Blood +3, now 5. Someone is missed. Suspicion in Severin +2, now 2. The one you fed on is dead. People in Severin -1, now 99. You have taken a life. Tether -1, now 6. Rolled 40, needed 65 or less.
 The First One: Leave them for the wolves.
 It works (75%, rolled 12). Severin: Suspicion -1, now 1.
 Another moon passes and you grow hungrier. Blood -1, now 4.
-Severin pays +3 Iron, now 3.
+Severin pays 3 Iron.
 ```
 
 "July 986" follows as a heading when July has its first line.
@@ -885,9 +914,15 @@ marked as having happened. Tests are quiet unless a row says otherwise. Free the
 | C5 | P10 | For each of the 14 buttons, a state in which it is available: a click spends one action (all of them for `stillness`), and `engine` equals a second engine with the same seed on which `act` was called with the same id and `args` |
 | C6 | P7, P10 | With no province chosen, the six cards on the right are visible and disabled with `reason.no_province`, and those on the left are unchanged |
 | C7 | P11 | **The last action of a moon.** Three clicks on `WaitButton` with Blood 2: July 986, 3 actions left, Iron 3. The log has the third wait, then Blood, then the income. `LastActionLabel` has the wait |
-| C8 | P12 | `UiLog.lines` for the entries of each outcome in P12, made by playing it with fixed rolls: the lines in the tables |
+| C8 | P12 | `UiLog.lines` for the entries of each outcome in P12, made by playing it with fixed rolls: the lines in the tables. The expected lines are written out in the test, not built from `names.json`. Among them, word for word: |
+| | | "Your prey gets away and talks. Suspicion in Severin +1, now 1. Rolled 66, needed 65 or less." for both hunts |
+| | | "Your study of Body bears fruit. Body +1, now 6. Rolled 60, needed 60 or less." and the same for Mind and Soul |
+| | | The three lines of "Fear in Mehedinți" in `provinces.md` 10, as one line |
+| | | "Severin pays 3 Iron." and, with Mehedinți held, "Mehedinți pays 1 Iron and 1 Food.", in one line in list order |
+| | | "A year has passed and the people have grown: Dolj +5, now 105; Gorj +5, now 105; Mehedinți +5, now 105; Olt +5, now 105; Oltenia Plains +5, now 105; Severin +5, now 105." |
+| | | "You give bounty in Gorj. Food -3, now 0. Suspicion -3, now 4." |
 | C9 | P12 | The example of P12, up to the event, word for word |
-| C10 | P12 | Two games with random available moves, seeds 1 and 2, not quiet, played on the engine alone to their end, each call's entries given to `UiLog.lines`: no key is missing, and no line has `{`, `}`, `[` or `]`. Outside sleeps, every change entry has its `now` in the line made from its run, except `wounded` and `destroyed`, which have words only, and the changes whose text in P12 is empty |
+| C10 | P12 | Two games with random available moves, seeds 1 and 2, not quiet, played on the engine alone to their end, each call's entries given to `UiLog.lines`: no key is missing, and no line has `{`, `}`, `[` or `]`. Outside sleeps, every change entry has its `now` in the line made from its run, except `wounded` and `destroyed`, which have words only, income, whose line has the size of the change, and the changes whose text in P12 is empty |
 | C11 | P12 | A sleep of 600 moons (Tether 1, Blood 5, Gorj held, both rumour rolls failing): at most 10 lines for the call. The change shown for each province equals the difference between `before` and `after` in `last_sleep` |
 | C12 | P12 | After 20 moons of waiting, with Blood put back to 5 each moon, the log is at its end, and the first line is still in it and can be scrolled to |
 
@@ -970,8 +1005,20 @@ Chosen by the analyst:
 14. **There is no button to give up a game** before it ends. Closing the window does.
 15. **The end screen hides the map.** The last log lines are on it, so that the cause can be read.
 16. **All texts** given here are drafts that the owner may rewrite in `names.json`.
-17. **A few sentences of other specs are changed a little** to fit entries that carry ids: study does not name the attribute in its first sentence (the change after it does); fading and growth name their cause once, before the provinces; Iron and Food from a goods province are two sentences.
-18. **Two things those sentences say cannot be taken from an entry** and are left out: ", its limit" after a change that was cut short, and how much of an income comes from the number of people. The tooltip of `PaysLabel` explains the second. They can come back if the entries ever carry them.
+17. **What the entries cannot carry is left out of a kept sentence,** and nothing else in it is changed. These are all the places:
+    - "You study and learn nothing new." does not name the attribute, because a roll does not say what was studied.
+    - "You have taken a life and feel little." is not followed by "Tether stays at …", because nothing changed and so there is no entry.
+    - A change that a limit stopped completely has no entry (`hub/decisions.md`), so its sentence, such as "Blood stays at 5, its limit.", is not shown.
+    - ", its limit" is missing after a change that was cut short.
+    - Income does not say how much of it comes from the number of people. The tooltip of `PaysLabel` explains it.
+    - A change of Grip or people by an event or a sleep has no reason at its end, because the entry has only an id. The line before it, or the lead, gives the cause.
+
+    They can come back if the entries ever carry them.
+18. **Where the interface's words differ from specs that allow it,** or add to them:
+    - "Rolled …, needed … or less." is added at the end of the line for a hunt, study or meditation, whose own sentences do not give the roll.
+    - Fading gives its cause once, before the provinces, and not after each (`suspicion-and-hunters.md` 4).
+    - Grip and people changed by an event have the form of `provinces.md` 8 and not the one in `events.md` 6, because the first is kept for any cause.
+    - Every action but the three binds uses the texts of `lord-and-actions.md` 4 when the game is over or a choice is waiting, also `fortify` and `bounty`, for which `suspicion-and-hunters.md` S11 has others.
 19. **The label of a part** is shown as the rules give it. `time-and-moon.md` and `lord-and-actions.md` give it as text. If the revision makes it an id, `part.<id>` in `names.json` holds the words.
 20. **The interface works out month and year** from `months_passed` for log headings and for the passing moons, because `date()` takes no number. If the engine gets a call that does, it is used instead.
 21. **Number keys and other shortcuts** are left out. Tab and Enter work.
