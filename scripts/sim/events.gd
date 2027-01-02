@@ -1,7 +1,7 @@
 class_name SimEvents
 extends RefCounted
 ## The events and ending texts of the game: loads the data file, checks all of
-## it, and hands out the texts. See hub/specs/events.md, sections 3 and 4.
+## it, and hands out the texts. The rule numbers (E8 and so on) are those of the events spec.
 ##
 ## The rules here know the types an event is made of, never an event's id.
 
