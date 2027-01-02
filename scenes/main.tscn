@@ -1,11 +1,423 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=8 format=3]
 
-[ext_resource type="Script" path="res://scripts/main.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/ui/main_screen.gd" id="main"]
+[ext_resource type="Script" path="res://scripts/ui/play_area.gd" id="play"]
+[ext_resource type="Script" path="res://scripts/ui/map_view.gd" id="map"]
+[ext_resource type="Script" path="res://scripts/ui/tip_label.gd" id="tip"]
 
-[node name="Main" type="Node2D"]
-script = ExtResource("1")
+[sub_resource type="StyleBoxFlat" id="panel"]
+content_margin_left = 12.0
+content_margin_top = 8.0
+content_margin_right = 12.0
+content_margin_bottom = 8.0
+bg_color = Color(0.0823529, 0.0901961, 0.105882, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.164706, 0.176471, 0.2, 1)
 
-[node name="Label" type="Label" parent="."]
-offset_left = 40.0
-offset_top = 40.0
-text = "Placeholder"
+[sub_resource type="StyleBoxFlat" id="panel_dark"]
+content_margin_left = 0.0
+content_margin_top = 0.0
+content_margin_right = 0.0
+content_margin_bottom = 0.0
+bg_color = Color(0.0431373, 0.0470588, 0.054902, 1)
+
+[sub_resource type="StyleBoxFlat" id="panel_error"]
+content_margin_left = 24.0
+content_margin_top = 24.0
+content_margin_right = 24.0
+content_margin_bottom = 24.0
+bg_color = Color(0.0431373, 0.0470588, 0.054902, 1)
+
+[node name="MainScreen" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("main")
+
+[node name="PlayArea" type="PanelContainer" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_styles/panel = SubResource("panel_dark")
+script = ExtResource("play")
+
+[node name="PlayRows" type="VBoxContainer" parent="PlayArea"]
+layout_mode = 2
+theme_override_constants/separation = 0
+
+[node name="TopPanel" type="PanelContainer" parent="PlayArea/PlayRows"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 48)
+layout_mode = 2
+theme_override_styles/panel = SubResource("panel")
+
+[node name="TopRow" type="HBoxContainer" parent="PlayArea/PlayRows/TopPanel"]
+layout_mode = 2
+theme_override_constants/separation = 32
+
+[node name="DateLabel" type="Label" parent="PlayArea/PlayRows/TopPanel/TopRow"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 22
+
+[node name="ActionsLabel" type="Label" parent="PlayArea/PlayRows/TopPanel/TopRow"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="MoonsLabel" type="Label" parent="PlayArea/PlayRows/TopPanel/TopRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="IronLabel" type="Label" parent="PlayArea/PlayRows/TopPanel/TopRow"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="FoodLabel" type="Label" parent="PlayArea/PlayRows/TopPanel/TopRow"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="MiddleRow" type="HBoxContainer" parent="PlayArea/PlayRows"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 0
+
+[node name="LordPanel" type="PanelContainer" parent="PlayArea/PlayRows/MiddleRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(300, 0)
+layout_mode = 2
+theme_override_styles/panel = SubResource("panel")
+
+[node name="LordPanelScroll" type="ScrollContainer" parent="PlayArea/PlayRows/MiddleRow/LordPanel"]
+layout_mode = 2
+follow_focus = true
+horizontal_scroll_mode = 0
+
+[node name="LordList" type="VBoxContainer" parent="PlayArea/PlayRows/MiddleRow/LordPanel/LordPanelScroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 4
+
+[node name="LordNameLabel" type="Label" parent="PlayArea/PlayRows/MiddleRow/LordPanel/LordPanelScroll/LordList"]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 1
+theme_override_font_sizes/font_size = 22
+text_overrun_behavior = 3
+script = ExtResource("tip")
+
+[node name="BodyLabel" type="Label" parent="PlayArea/PlayRows/MiddleRow/LordPanel/LordPanelScroll/LordList"]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 1
+autowrap_mode = 3
+script = ExtResource("tip")
+
+[node name="MindLabel" type="Label" parent="PlayArea/PlayRows/MiddleRow/LordPanel/LordPanelScroll/LordList"]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 1
+autowrap_mode = 3
+script = ExtResource("tip")
+
+[node name="SoulLabel" type="Label" parent="PlayArea/PlayRows/MiddleRow/LordPanel/LordPanelScroll/LordList"]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 1
+autowrap_mode = 3
+script = ExtResource("tip")
+
+[node name="BloodLabel" type="Label" parent="PlayArea/PlayRows/MiddleRow/LordPanel/LordPanelScroll/LordList"]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 1
+autowrap_mode = 3
+script = ExtResource("tip")
+
+[node name="TetherLabel" type="Label" parent="PlayArea/PlayRows/MiddleRow/LordPanel/LordPanelScroll/LordList"]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 1
+autowrap_mode = 3
+script = ExtResource("tip")
+
+[node name="WoundLabel" type="Label" parent="PlayArea/PlayRows/MiddleRow/LordPanel/LordPanelScroll/LordList"]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 1
+autowrap_mode = 3
+script = ExtResource("tip")
+
+[node name="StarvingLabel" type="Label" parent="PlayArea/PlayRows/MiddleRow/LordPanel/LordPanelScroll/LordList"]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 1
+autowrap_mode = 3
+script = ExtResource("tip")
+
+[node name="FortificationLabel" type="Label" parent="PlayArea/PlayRows/MiddleRow/LordPanel/LordPanelScroll/LordList"]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 1
+autowrap_mode = 3
+script = ExtResource("tip")
+
+[node name="SleepLengthLabel" type="Label" parent="PlayArea/PlayRows/MiddleRow/LordPanel/LordPanelScroll/LordList"]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 1
+theme_override_font_sizes/font_size = 14
+autowrap_mode = 3
+script = ExtResource("tip")
+
+[node name="SleepChanceLabel" type="Label" parent="PlayArea/PlayRows/MiddleRow/LordPanel/LordPanelScroll/LordList"]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 1
+theme_override_font_sizes/font_size = 14
+autowrap_mode = 3
+script = ExtResource("tip")
+
+[node name="MapArea" type="Control" parent="PlayArea/PlayRows/MiddleRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="MapView" type="Control" parent="PlayArea/PlayRows/MiddleRow/MapArea"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("map")
+
+[node name="HoverPanel" type="PanelContainer" parent="PlayArea/PlayRows/MiddleRow/MapArea"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(190, 0)
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -202.0
+offset_top = 12.0
+offset_right = -12.0
+offset_bottom = 12.0
+grow_horizontal = 0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("panel")
+
+[node name="HoverList" type="VBoxContainer" parent="PlayArea/PlayRows/MiddleRow/MapArea/HoverPanel"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 0
+
+[node name="HoverNameLabel" type="Label" parent="PlayArea/PlayRows/MiddleRow/MapArea/HoverPanel/HoverList"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="HoverHeldLabel" type="Label" parent="PlayArea/PlayRows/MiddleRow/MapArea/HoverPanel/HoverList"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+
+[node name="HoverGripLabel" type="Label" parent="PlayArea/PlayRows/MiddleRow/MapArea/HoverPanel/HoverList"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+
+[node name="HoverSuspicionLabel" type="Label" parent="PlayArea/PlayRows/MiddleRow/MapArea/HoverPanel/HoverList"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+
+[node name="HoverPeopleLabel" type="Label" parent="PlayArea/PlayRows/MiddleRow/MapArea/HoverPanel/HoverList"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+
+[node name="HoverPaysLabel" type="Label" parent="PlayArea/PlayRows/MiddleRow/MapArea/HoverPanel/HoverList"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+
+[node name="HoverDefenceLabel" type="Label" parent="PlayArea/PlayRows/MiddleRow/MapArea/HoverPanel/HoverList"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+
+[node name="ProvincePanel" type="PanelContainer" parent="PlayArea/PlayRows/MiddleRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(360, 0)
+layout_mode = 2
+theme_override_styles/panel = SubResource("panel")
+
+[node name="ProvincePanelScroll" type="ScrollContainer" parent="PlayArea/PlayRows/MiddleRow/ProvincePanel"]
+layout_mode = 2
+follow_focus = true
+horizontal_scroll_mode = 0
+
+[node name="ProvinceList" type="VBoxContainer" parent="PlayArea/PlayRows/MiddleRow/ProvincePanel/ProvincePanelScroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 4
+
+[node name="ProvinceNameLabel" type="Label" parent="PlayArea/PlayRows/MiddleRow/ProvincePanel/ProvincePanelScroll/ProvinceList"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 22
+autowrap_mode = 3
+
+[node name="ProvinceHeldLabel" type="Label" parent="PlayArea/PlayRows/MiddleRow/ProvincePanel/ProvincePanelScroll/ProvinceList"]
+unique_name_in_owner = true
+layout_mode = 2
+autowrap_mode = 3
+
+[node name="GripLabel" type="Label" parent="PlayArea/PlayRows/MiddleRow/ProvincePanel/ProvincePanelScroll/ProvinceList"]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 1
+autowrap_mode = 3
+script = ExtResource("tip")
+
+[node name="SuspicionLabel" type="Label" parent="PlayArea/PlayRows/MiddleRow/ProvincePanel/ProvincePanelScroll/ProvinceList"]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 1
+autowrap_mode = 3
+script = ExtResource("tip")
+
+[node name="PeopleLabel" type="Label" parent="PlayArea/PlayRows/MiddleRow/ProvincePanel/ProvincePanelScroll/ProvinceList"]
+unique_name_in_owner = true
+layout_mode = 2
+autowrap_mode = 3
+
+[node name="PaysLabel" type="Label" parent="PlayArea/PlayRows/MiddleRow/ProvincePanel/ProvincePanelScroll/ProvinceList"]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 1
+autowrap_mode = 3
+script = ExtResource("tip")
+
+[node name="DefenceLabel" type="Label" parent="PlayArea/PlayRows/MiddleRow/ProvincePanel/ProvincePanelScroll/ProvinceList"]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 1
+autowrap_mode = 3
+script = ExtResource("tip")
+
+[node name="HunterWarningLabel" type="Label" parent="PlayArea/PlayRows/MiddleRow/ProvincePanel/ProvincePanelScroll/ProvinceList"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.478431, 0.419608, 1)
+autowrap_mode = 3
+
+[node name="LogPanel" type="PanelContainer" parent="PlayArea/PlayRows"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 160)
+layout_mode = 2
+theme_override_styles/panel = SubResource("panel")
+
+[node name="LogRows" type="VBoxContainer" parent="PlayArea/PlayRows/LogPanel"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="LastActionLabel" type="Label" parent="PlayArea/PlayRows/LogPanel/LogRows"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+autowrap_mode = 3
+
+[node name="LogText" type="RichTextLabel" parent="PlayArea/PlayRows/LogPanel/LogRows"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_font_sizes/normal_font_size = 14
+
+[node name="StartScreen" type="PanelContainer" parent="."]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_styles/panel = SubResource("panel_dark")
+
+[node name="StartCenter" type="CenterContainer" parent="StartScreen"]
+layout_mode = 2
+
+[node name="StartRows" type="VBoxContainer" parent="StartScreen/StartCenter"]
+custom_minimum_size = Vector2(420, 0)
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="NamePrompt" type="Label" parent="StartScreen/StartCenter/StartRows"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 22
+autowrap_mode = 3
+
+[node name="NameEdit" type="LineEdit" parent="StartScreen/StartCenter/StartRows"]
+unique_name_in_owner = true
+layout_mode = 2
+max_length = 24
+keep_editing_on_text_submit = true
+
+[node name="NameHint" type="Label" parent="StartScreen/StartCenter/StartRows"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+autowrap_mode = 3
+
+[node name="BeginButton" type="Button" parent="StartScreen/StartCenter/StartRows"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="ErrorScreen" type="PanelContainer" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_styles/panel = SubResource("panel_error")
+
+[node name="ErrorRows" type="VBoxContainer" parent="ErrorScreen"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="ErrorTitle" type="Label" parent="ErrorScreen/ErrorRows"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 22
+autowrap_mode = 3
+
+[node name="ErrorScroll" type="ScrollContainer" parent="ErrorScreen/ErrorRows"]
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="ErrorList" type="Label" parent="ErrorScreen/ErrorRows/ErrorScroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+autowrap_mode = 3
