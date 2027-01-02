@@ -89,6 +89,7 @@ equal to or below the chance. Chances are never below 5 or above 95.
 - [proposed] Each province has Suspicion from 0 to 10.
 - [proposed] It falls by 1 everywhere every third moon of the calendar, awake or asleep.
 - [proposed] Rumour: at the end of each waking moon, each held province has a 15% chance, for every held province beyond the first, to gain 1.
+- 2027-01-01 [owner] Hunters are judged on Suspicion before it fades. In the order first written, fading came first, so hunters could never come at the end of every third moon.
 - [proposed] When a waking moon ends with any province at 10, hunters come to the hall. Only the highest sends them; if several are equal, the first in the province list. The player picks an attribute: fight (Body), hide (Mind) or face them down (Soul). Chance = 30 + 5 × attribute + 10 × fortification, less 10 if Wounded.
 - [proposed] Win or lose, that province falls to 5. A loss also costs 2 Blood and leaves the lord Wounded.
 - [proposed] Being Wounded again while Wounded, from any cause, destroys the lord.
@@ -121,12 +122,12 @@ equal to or below the chance. Chances are never below 5 or above 95.
 2. Income.
 3. Rumour.
 4. The event of August 986, if this was that moon.
-5. The calendar moves on one month. If the months passed since the start divide by three, Suspicion fades. If they divide by twelve, the people grow.
-6. Hunters, if due.
+5. Note whether any province is at 10 Suspicion, and which one would send hunters. Then the calendar moves on one month. If the months passed since the start divide by three, Suspicion fades. If they divide by twelve, the people grow.
+6. Hunters, if one was noted in step 5, even if Suspicion there has just faded to 9.
 7. Other events, if due. The game ends here if an ending has been reached.
 8. Forced Nemișcarea, if due.
 
-A moon asleep is step 5, then the loss of Grip and Blood if due, then the roll for discovery.
+A moon asleep is the calendar part of step 5, then the loss of Grip and Blood if due, then the roll for discovery.
 
 ### Setting and names
 
@@ -136,6 +137,14 @@ A moon asleep is step 5, then the loss of Grip and Blood if due, then the roll f
 - [proposed] Nemișcarea replaces the prototype's torpor. It is Romanian for "the Stillness", which is the plain-English gloss. Garrett liked "stillness" and offered *nemișcare* and the Greek *ataraxia*.
 - [proposed] Ataraxia is the name of the thousand-year ending at Tether 0. The word means freedom from being troubled.
 - [proposed] The game keeps clear of names that belong to *Vampire: The Masquerade*. A ten-point Humanity track that sets how long torpor lasts is close to that game (compared from memory), which is why both words are gone, along with the design document's nine attributes. Never use its clans, disciplines or titles.
+
+## Corrections the specs need
+
+Written 2027-01-01, after the first specs were merged. Each needs a spec order,
+merged before any code order that depends on it. The specs named are to be made to agree with these rulings.
+
+- [proposed] **One form for options, choices and log entries:** the one in `time-and-moon.md` (R18 to R20), with ids and not finished sentences, and -1 for an action or choice without a roll. A change that a limit stops completely has no entry. `lord-and-actions.md`, `provinces.md` and `stillness.md` are brought in line. The sentences they give are kept as the text the interface shows for those ids. A note is added to the log for a province gained and for one lost.
+- [proposed] **The fewest people a province can have is 1,** as `provinces.md` says. `lord-and-actions.md` and `events.md` say 0.
 
 ## Not yet decided
 

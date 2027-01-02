@@ -25,7 +25,7 @@ Plains, Severin. "Step 3" and the like are the steps of the end of a moon in
 ## What the player sees
 
 - Every province shows its Suspicion as a number out of 10, held or not.
-- A province at 10 carries a warning: "Hunters will come from here when the moon ends, unless this falls below 10 first."
+- A province at 10 carries a warning: "Hunters will come from here when the moon ends, unless you bring this below 10 first."
 - When hunters come, play stops. The player picks one of three answers, each with its chance and what makes it up. There is no way to decline.
 - A Wounded lord is marked Wounded, with the tooltip: "10 less against hunters. Another wound destroys you. A sleep that nobody disturbs heals it."
 - Iron strengthens the hall for good. Food quiets a province.
@@ -46,7 +46,7 @@ Every change goes through one function, whoever asks for it:
 - If the limit leaves the number as it was, there is no change entry. A cost or a roll belonging to the same action still stands.
 - Several changes are applied one at a time, in the order their own rule gives.
 
-Reaching 10 does nothing at that moment. Hunters are looked for only in step 6.
+Reaching 10 does nothing at that moment. Who sends hunters is settled only at the start of step 5.
 
 ### S2. Fading
 
@@ -76,14 +76,15 @@ In step 3 of a waking moon. Never in a moon asleep.
 
 ### S4. When they come, and who sends them
 
-In step 6, after any fading in step 5:
+At the start of step 5, before the calendar moves and anything fades:
 
-1. If no province is at 10, nobody comes.
+1. If no province is at 10, nobody comes this moon.
 2. Otherwise **the sender** is the province with the highest Suspicion. If several are equal, it is the first of them in list order. It need not be held, nor border a held one.
-3. The engine adds the note `"hunters_came"` with the sender as `province` and `"hunters"` as `why`, sets `pending` to `"hunters"`, and stops. Nothing has been drawn yet.
+3. In step 6, after any fading, the sender's hunters come, even if its Suspicion has just faded to 9. The engine adds the note `"hunters_came"` with the sender as `province` and `"hunters"` as `why`, sets `pending` to `"hunters"`, and stops. Nothing has been drawn yet.
 
-There is one visit at most in one moon end. Any other province at 10 stays at
-10, and sends hunters at the next moon end if it is still at 10 in step 6.
+There is one visit at most in one moon end. Any other province at 10 is left as
+it is, and sends hunters at the next moon end if it is at 10 at the start of step 5.
+If this moon end faded it to 9, it does not, unless something raises it again.
 
 If Nemișcarea was chosen that moon, the hunters still come first. The lord is
 awake, and answers them, before the sleep begins.
@@ -290,13 +291,13 @@ waits.
 - Step 6: both are at 10. Dolj is first in the list and sends the hunters.
 - Roll 20 against 55: won. Dolj falls to 5. Severin stays at 10.
 - At the end of July `months_passed` becomes 2, so nothing fades. Severin is at 10 and sends hunters of its own.
-- Had the first visit been at the end of July, the next moon end would be August's. `months_passed` becomes 3, Severin fades to 9, and nobody comes.
+- Had the first visit been at the end of August instead, `months_passed` would become 3 in the same step 5. Dolj is noted, both fade to 9, and Dolj's hunters come. Won or lost, Dolj then falls to 5. Severin is left at 9 and sends nobody at the end of September, unless something raises it again.
 
-**Ten, then nine.** August 986. Dolj and Severin held, Dolj at 9.
+**Ten, then nine, and they still come.** August 986. Dolj and Severin held, Dolj at 9.
 
 - Step 3: the chance is 15. Dolj rolls 7: 9 to 10. Severin rolls 60: no change.
-- Step 5: `months_passed` becomes 3. Dolj fades from 10 to 9.
-- Step 6: no province is at 10. Nobody comes. The log shows both changes.
+- Step 5: Dolj is at 10 and is noted as the sender. `months_passed` becomes 3. Dolj fades from 10 to 9.
+- Step 6: Dolj's hunters come. The log shows both changes, then `hunters_came`. Won or lost, Dolj falls from 9 to 5.
 
 ## 7. Edge cases
 
@@ -343,8 +344,8 @@ callable by a test. Their names are the builder's choice.
 | H12 | S4 | Dolj 10, Grip 0 | Three waits | `pending` `hunters`, `pending_info.province` `dolj`. One `hunters_came` note. No draws |
 | H13 | S4 | For each of the 15 pairs of Stage 1 provinces: both at 10 | Three waits | The sender is the one that comes first in `provinces.json`, as read by the test |
 | H14 | S4 | Dolj and home 10, `months_passed` 0. `[1, 55]`, `[1, 55]` | Three waits, `choose(0)`, three waits | After `choose`: Dolj 5, home 10, `pending` `""`. At the next moon end `pending` is `hunters` from home; after `choose(0)` home is 5 |
-| H15 | S4, S2 | As H14 with `months_passed` and `waking_moons_ended` 1. `[1, 55]` | The same, without a second `choose` | After the second moon home is 9 and `pending` is `""` |
-| H16 | S4, S2, S3 | `months_passed` and `waking_moons_ended` 2; home and Dolj held, Dolj 9. `[1, 15]`, `[16, 100]` | Three waits | Dolj 9, with entries +1 `rumour` then -1 `fading`. No `hunters_came`, `pending` `""`, 2 draws |
+| H15 | S4, S2 | As H14 with `months_passed` and `waking_moons_ended` 1. `[1, 55]` | The same, without a second `choose` | After the second moon home has faded to 9 and `pending` is `hunters` from home |
+| H16 | S4, S2, S3 | `months_passed` and `waking_moons_ended` 2; home and Dolj held, Dolj 9. `[1, 15]`, `[16, 100]` | Three waits | Dolj 9, with entries +1 `rumour`, then -1 `fading`, then the note `hunters_came` from Dolj. `pending` `hunters`, 2 draws |
 | H17 | S4, S8 | Home 10, `tether` 7. `[56, 100]`, `[6, 100]` | `stillness`, `choose(0)` | `pending` is `hunters` before any sleep. After `choose`: a `wounded` entry of +1, then `sleep_began`, then `wounded` -1. Awake and not Wounded |
 | H18 | S5, S6 | Home 10; once plain, once `wounded`, once `fortification` 2 | Three waits | All three choices available. Chances all 55, all 45, all 75. The parts add up to each |
 | H19 | S6 | Home 10, `body` 5, `mind` 7, `soul` 10, `fortification` 1 | Three waits | Chances 65, 75, 90 for indexes 0, 1, 2 |
@@ -391,7 +392,7 @@ Chosen by the analyst:
 4. **Bounty at 1 or 2 costs the full 3 Food.**
 5. **Rumour is rolled even in a province at 10.** The roll has no effect there. It keeps the draws the same whatever the Suspicion is.
 6. **Two provinces at 10** mean one visit now. The other stays at 10 and may send its own next moon.
-7. **Fading can turn hunters away.** Because step 5 is before step 6, no hunters come at the end of every third moon. This follows from the order in `hub/decisions.md`; `time-and-moon.md` raises it as well.
+7. **Fading never turns hunters away.** Settled by the owner on 2027-01-01.
 8. **A new lord field, `destroyed`.** Something must record that a second wound happened, and the shared list of state has no name for it.
 9. **Order of a loss:** Suspicion, Blood, wound. A lord who is destroyed still shows the first two.
 10. **Blood lost to hunters does not count as starving** until the next step 1. Whether it makes the event `the_starving` due is for `events.md`.
