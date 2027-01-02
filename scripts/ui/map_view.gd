@@ -1,7 +1,7 @@
 class_name MapView
 extends Control
 ## Draws the map and reports the province under the mouse and the chosen one.
-## See the map spec, M12 to M14. What lies under a point is decided by MapPicker
+## See the map spec, M12 to M18. What lies under a point is decided by MapPicker
 ## alone; the shapes here are only for drawing. The view never changes the state
 ## of a province and never calls an action.
 
@@ -14,6 +14,8 @@ signal province_selected(id: String)
 const SHAPE_EPSILON := 1.0
 ## Up to this width, in screen pixels, the corners of a polyline look right.
 const POLYLINE_MAX_WIDTH := 2.0
+## Straight pieces in one curved line of an eye.
+const EYE_STEPS := 12
 
 ## The loaded province under the mouse, or "". Only to be read from outside.
 var hovered := ""
@@ -22,19 +24,33 @@ var selected := ""
 ## Every region's id, loaded or not, to its outlines in image pixels: an Array
 ## of PackedVector2Array, normally of one. Only to be read from outside.
 var shapes: Dictionary = {}
+## What the label of each loaded province shows, as of the last refresh(): id to
+## {"lines": Array[String], "point": Vector2, "style": Dictionary}. `lines` are
+## its three texts, `point` is its middle on the screen at the present size, and
+## `style` comes from MapStyle.province. A copy, only to be read.
+var labels: Dictionary:
+	get:
+		return _place_labels()
 
 var _sim_map: SimMap
 var _picker: MapPicker
+var _names: UiNames
+var _shown: Dictionary = {}  # loaded id to the lines and style of its label
+var _plate := StyleBoxFlat.new()
 
 
 func _init() -> void:
 	clip_contents = true
+	_plate.bg_color = MapStyle.PLATE
+	_plate.set_corner_radius_all(MapStyle.PLATE_RADIUS)
 
 
-## Called once, when neither has errors.
-func setup(sim_map: SimMap, picker: MapPicker) -> void:
+## Called once, when none has errors. Without names the labels leave out the
+## word for Grip.
+func setup(sim_map: SimMap, picker: MapPicker, names: UiNames = null) -> void:
 	_sim_map = sim_map
 	_picker = picker
+	_names = names
 	var bytes := picker.checked_image().get_data()
 	for region in sim_map.regions:
 		shapes[region["id"]] = _make_shape(bytes, sim_map.map_size.x,
@@ -42,8 +58,12 @@ func setup(sim_map: SimMap, picker: MapPicker) -> void:
 	refresh()
 
 
-## Draws again from the present state.
+## Reads the present state and words, and draws again.
 func refresh() -> void:
+	_shown = {}
+	if _sim_map != null:
+		for id in _sim_map.ids:
+			_shown[id] = _read_province(id)
 	queue_redraw()
 
 
@@ -100,12 +120,128 @@ func _draw() -> void:
 	if selected != "":
 		_draw_outline(selected, MapStyle.HIGHLIGHT_EDGE, MapStyle.SELECTED_EDGE_WIDTH, view)
 		_draw_outline(selected, MapStyle.HIGHLIGHT, MapStyle.SELECTED_WIDTH, view)
+	var placed := labels
+	for id in placed:
+		_draw_label(placed[id])
 
 
-## The fill of a loaded province. For now the slate of Grip 0 for all of them;
-## the fill by Grip (M15) changes only this function.
-func _fill_color(_id: String) -> Color:
-	return MapStyle.SLATE_LOW
+func _read_province(id: String) -> Dictionary:
+	var province: Dictionary = _sim_map.provinces[id]
+	var style := MapStyle.province(province["grip"], _sim_map.grip_needed(id),
+			_sim_map.grip_max(id), province["suspicion"], SimBalance.SUSPICION_MAX)
+	var grip_line: String = style["grip_numbers"]
+	if _names != null:
+		grip_line = "%s %s" % [_names.text("term.grip"), grip_line]
+	var lines: Array[String] = [province["name"], grip_line, style["mark_numbers"]]
+	return {"lines": lines, "style": style}
+
+
+func _place_labels() -> Dictionary:
+	var placed := {}
+	if _shown.is_empty():
+		return placed
+	var view := _view()
+	for id in _shown:
+		var pixel: Array[int] = _sim_map.provinces[id]["label_point"]
+		var label: Dictionary = _shown[id].duplicate(true)
+		label["point"] = view["offset"] \
+				+ (Vector2(pixel[0], pixel[1]) + Vector2(0.5, 0.5)) * view["scale"]
+		placed[id] = label
+	return placed
+
+
+## The fill of a loaded province (M15).
+func _fill_color(id: String) -> Color:
+	return _shown[id]["style"]["fill"]
+
+
+## Three lines, centred together on the label's point (M16).
+func _draw_label(label: Dictionary) -> void:
+	var lines: Array[String] = label["lines"]
+	var style: Dictionary = label["style"]
+	var font := ThemeDB.fallback_font
+	var name_height := font.get_height(MapStyle.NAME_SIZE)
+	var line_height := font.get_height(MapStyle.NUMBERS_SIZE)
+	var middle: Vector2 = label["point"]
+	middle.y -= line_height
+	_draw_line_of_label(lines[0], MapStyle.NAME_SIZE, style["text"], middle)
+
+	middle.y += (name_height + line_height) / 2.0
+	var icon_width := MapStyle.TOWER_SIZE.x if style["tower"] else 0.0
+	var icon := _draw_line_of_label(lines[1], MapStyle.NUMBERS_SIZE, style["text"], middle,
+			icon_width)
+	if style["tower"]:
+		_draw_tower(icon, style["text"])
+
+	middle.y += line_height
+	var plate_size := Vector2(MapStyle.MARK_WIDTH + MapStyle.ICON_GAP \
+			+ _text_width(lines[2], MapStyle.NUMBERS_SIZE) + 2.0 * MapStyle.PLATE_PADDING,
+			line_height)
+	draw_style_box(_plate, Rect2(middle - plate_size / 2.0, plate_size))
+	icon = _draw_line_of_label(lines[2], MapStyle.NUMBERS_SIZE, style["mark_color"], middle,
+			MapStyle.MARK_WIDTH)
+	_draw_mark(style["mark"], icon, style["mark_color"])
+
+
+## Writes one line centred on a point, with room for an icon before the text.
+## Returns the middle of that room.
+func _draw_line_of_label(text: String, font_size: int, color: Color, middle: Vector2,
+		icon_width := 0.0) -> Vector2:
+	var font := ThemeDB.fallback_font
+	var before_text := icon_width + MapStyle.ICON_GAP if icon_width > 0.0 else 0.0
+	var left := middle.x - (before_text + _text_width(text, font_size)) / 2.0
+	var baseline := middle.y + (font.get_ascent(font_size) - font.get_descent(font_size)) / 2.0
+	draw_string(font, Vector2(left + before_text, baseline), text,
+			HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)
+	return Vector2(left + icon_width / 2.0, middle.y)
+
+
+func _text_width(text: String, font_size: int) -> float:
+	return ThemeDB.fallback_font.get_string_size(
+			text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+
+
+func _draw_tower(middle: Vector2, color: Color) -> void:
+	var tower := MapStyle.TOWER_SIZE
+	var tooth := MapStyle.TOWER_TOOTH_SIZE
+	# On whole pixels, so that the teeth are equally wide.
+	var corner := (middle - tower / 2.0).round()
+	draw_rect(Rect2(corner + Vector2(0, tooth.y), tower - Vector2(0, tooth.y)), color)
+	var step := (tower.x - tooth.x) / (MapStyle.TOWER_TEETH - 1)
+	for i in MapStyle.TOWER_TEETH:
+		draw_rect(Rect2(corner + Vector2(i * step, 0), tooth), color)
+
+
+func _draw_mark(mark: String, middle: Vector2, color: Color) -> void:
+	match mark:
+		MapStyle.MARK_CLOSED:
+			var lid := _eye_line(middle - Vector2(0, MapStyle.CLOSED_EYE_DEPTH / 2.0),
+					MapStyle.CLOSED_EYE_DEPTH)
+			draw_polyline(lid, color, MapStyle.MARK_LINE_WIDTH, true)
+		MapStyle.MARK_OPEN:
+			for height: float in [-MapStyle.OPEN_EYE_HALF_HEIGHT, MapStyle.OPEN_EYE_HALF_HEIGHT]:
+				draw_polyline(_eye_line(middle, height), color, MapStyle.MARK_LINE_WIDTH, true)
+			draw_circle(middle, MapStyle.PUPIL_RADIUS, color, true, -1.0, true)
+		MapStyle.MARK_ALARM:
+			var top := (middle - Vector2(0, MapStyle.ALARM_HEIGHT / 2.0)).round()
+			var half := MapStyle.MARK_WIDTH / 2.0
+			draw_colored_polygon(PackedVector2Array([top,
+					top + Vector2(half, MapStyle.ALARM_HEIGHT),
+					top + Vector2(-half, MapStyle.ALARM_HEIGHT)]), color)
+			# In the plate's colour, which makes it a hole in the triangle.
+			for part: Rect2 in [MapStyle.ALARM_BAR, MapStyle.ALARM_DOT]:
+				draw_rect(Rect2(top + part.position, part.size), MapStyle.PLATE)
+
+
+## A curve as wide as a mark, from corner to corner of an eye. Its middle is
+## `height` below the corners, or above them if that is negative.
+func _eye_line(middle: Vector2, height: float) -> PackedVector2Array:
+	var half := (MapStyle.MARK_WIDTH - MapStyle.MARK_LINE_WIDTH) / 2.0
+	var line := PackedVector2Array()
+	for i in EYE_STEPS + 1:
+		var along := 2.0 * i / EYE_STEPS - 1.0
+		line.append(middle + Vector2(along * half, height * (1.0 - along * along)))
+	return line
 
 
 ## Fills are drawn in image pixels and scaled by the canvas, so that a very

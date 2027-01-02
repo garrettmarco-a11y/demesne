@@ -164,6 +164,135 @@ func test_v9_state_is_never_changed() -> String:
 	return "" if before.size() == 6 and _map.provinces == before else "the state changed"
 
 
+func test_labels_at_the_start() -> String:
+	var map := _load_map(_data)
+	map.start_game()
+	var view := _make_view(map, _picker, _load_names())
+	var labels := view.labels
+	view.free()
+	if labels.keys() != map.ids or labels.size() != 6:
+		return "labels for %s" % [labels.keys()]
+	for entry in _data["provinces"]:
+		if not entry["stage_1"]:
+			continue
+		var id: String = entry["id"]
+		var held: bool = id == "severin"
+		var grip := "Grip %d/%d" % [map.provinces[id]["grip"], 3 + 2 * int(entry["defence"])]
+		if labels[id]["lines"] != [entry["name"], grip, "0/10"] \
+				or labels[id]["style"]["tower"] != held or labels[id]["style"]["mark"] != "closed":
+			return "%s has %s" % [id, labels[id]]
+	if labels["severin"]["lines"][1] != "Grip 9/9" or labels["gorj"]["lines"][1] != "Grip 0/9":
+		return "%s, %s" % [labels["severin"], labels["gorj"]]
+	return "" if labels["mehedinti"]["lines"][0] == "Mehedin\u021Bi" else "the ț is wrong"
+
+
+func test_labels_and_fill_follow_refresh() -> String:
+	var map := _load_map(_data)
+	map.start_game()
+	var view := _make_view(map, _picker, _load_names())
+	var problem := ""
+	# Grip, Suspicion, fill, text colour, tower, line 2, line 3, mark.
+	var rows := [
+		[6, 0, "", "f2efe6", false, "Grip 6/7", "0/10", "closed"],
+		[7, 1, "c9a227", "16130d", true, "Grip 7/7", "1/10", "open"],
+		[10, 10, "f0cc55", "16130d", true, "Grip 10/7", "10/10", "alarm"],
+	]
+	for row in rows:
+		var before := view.labels
+		map.provinces["mehedinti"]["grip"] = row[0]
+		map.provinces["mehedinti"]["suspicion"] = row[1]
+		if view.labels != before:
+			problem = "the labels change without refresh()"
+			break
+		view.refresh()
+		var label: Dictionary = view.labels["mehedinti"]
+		var style: Dictionary = label["style"]
+		var fill: Color = Color(row[2]) if row[2] != "" \
+				else Color("#33373E").lerp(Color("#4F5661"), 6.0 / 7.0)
+		if not style["fill"].is_equal_approx(fill) \
+				or view._fill_color("mehedinti") != style["fill"] \
+				or style["text"].to_html(false) != row[3] or style["tower"] != row[4] \
+				or label["lines"].slice(1) != [row[5], row[6]] or style["mark"] != row[7]:
+			problem = "Grip %d, Suspicion %d: %s" % [row[0], row[1], label]
+			break
+	view.free()
+	return problem
+
+
+func test_label_points() -> String:
+	var view := _make_view()
+	var problem := ""
+	# Size, scale, offset: the table in M11.
+	for row in [[SIZE, 1.0, Vector2(41, -41)],
+			[Vector2(645, 615), 0.75, Vector2(-21.75, -30.75)]]:
+		view.size = row[0]
+		var labels := view.labels
+		for id in _map.ids:
+			var pixel: Array = _map.provinces[id]["label_point"]
+			var wanted: Vector2 = row[2] + (Vector2(pixel[0], pixel[1]) + Vector2(0.5, 0.5)) * row[1]
+			if labels[id]["point"].distance_to(wanted) > 0.001:
+				problem = "%s at %s: %s, not %s" % [id, row[0], labels[id]["point"], wanted]
+	view.free()
+	return problem
+
+
+func test_the_word_for_grip() -> String:
+	var view := _make_view()
+	var without: String = view.labels["gorj"]["lines"][1]
+	view.free()
+	if without != "0/9":
+		return "without names line 2 is '%s'" % without
+	var names := UiNames.new()
+	names.load_text('{"term.grip": "Hold"}')
+	view = _make_view(_map, _picker, names)
+	var first: String = view.labels["gorj"]["lines"][1]
+	names.load_text('{"term.grip": "Grasp"}')
+	view.refresh()
+	var second: String = view.labels["gorj"]["lines"][1]
+	view.free()
+	return "" if first == "Hold 0/9" and second == "Grasp 0/9" else "'%s', '%s'" % [first, second]
+
+
+func test_labels_never_change_the_state() -> String:
+	var map := _load_map(_data)
+	map.start_game()
+	var before := map.provinces.duplicate(true)
+	var view := _make_view(map, _picker, _load_names())
+	view.refresh()
+	# What a reader does to its copy reaches neither the state nor the view.
+	var labels := view.labels
+	labels["gorj"]["lines"][0] = "changed"
+	labels["gorj"]["style"]["tower"] = true
+	labels.erase("olt")
+	var again := view.labels
+	view.free()
+	if again.size() != 6 or again["gorj"]["lines"][0] != "Gorj" or again["gorj"]["style"]["tower"]:
+		return "the view uses the copy: %s" % again
+	return "" if before.size() == 6 and map.provinces == before else "the state changed"
+
+
+func test_a1_label_of_a_region_already_drawn() -> String:
+	var data: Dictionary = _data.duplicate(true)
+	var wanted := ""
+	for entry in data["provinces"]:
+		if entry["id"] == "teleorman":
+			entry["stage_1"] = true
+			wanted = entry["name"]
+	var map := _load_map(data)
+	map.start_game()
+	var picker := MapPicker.new(_true_image(), map)
+	var view := _make_view(map, picker, _load_names())
+	var labels := view.labels
+	view.free()
+	if labels.size() != 7 or not labels.has("teleorman"):
+		return "labels for %s" % [labels.keys()]
+	var label: Dictionary = labels["teleorman"]
+	var fit := MapPicker.fit(picker.part_in_view, SIZE)
+	if picker.pick(label["point"], fit["scale"], fit["offset"]) != "teleorman":
+		return "its label is at %s" % label["point"]
+	return "" if wanted != "" and label["lines"][0] == wanted else "it reads %s" % [label["lines"]]
+
+
 func test_a1_shape_of_a_region_already_drawn() -> String:
 	var data: Dictionary = _data.duplicate(true)
 	for entry in data["provinces"]:
@@ -210,7 +339,10 @@ func test_before_setup_and_without_room() -> String:
 	_move(view, IN_DOLJ)
 	_button(view, IN_DOLJ, MOUSE_BUTTON_LEFT, true)
 	view.select("dolj")
+	view.refresh()
 	var early := view.hovered + view.selected
+	if not view.labels.is_empty():
+		early += "labels"
 	var clips := view.clip_contents
 	view.free()
 	if early != "" or not clips:
@@ -233,12 +365,18 @@ func test_checked_image() -> String:
 	return "" if MapPicker.new(null, _map).checked_image() == null else "an image despite errors"
 
 
-func _make_view(map := _map, picker := _picker) -> MapView:
+func _load_names() -> UiNames:
+	var names := UiNames.new()
+	names.load_file()
+	return names
+
+
+func _make_view(map := _map, picker := _picker, names: UiNames = null) -> MapView:
 	_hovers = []
 	_selections = []
 	var view := MapView.new()
 	view.size = SIZE
-	view.setup(map, picker)
+	view.setup(map, picker, names)
 	view.province_hovered.connect(func(id: String) -> void: _hovers.append(id))
 	view.province_selected.connect(func(id: String) -> void: _selections.append(id))
 	return view
