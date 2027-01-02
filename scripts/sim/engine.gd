@@ -1,10 +1,19 @@
 class_name SimEngine
 extends RefCounted
-## The game: its whole state, the calendar, the stores, the log, the endings and
-## the closing account. The rule numbers (R1 and so on) are those of the spec
-## time-and-moon.md.
+## The game: its whole state, and when each rule runs. A game is played by
+## calling options, act and choose. What a rule does belongs to the other parts.
+## The rule numbers (R1 and so on) are those of the spec time-and-moon.md.
 
 const EVENTS_PATH := "res://assets/data/events.json"
+## What a snapshot takes from the engine and from the lord, by field name.
+const SNAPSHOT_FIELDS := [
+	"lord_name", "iron", "food", "fortification", "months_passed", "waking_moons_ended",
+	"actions_left", "pending", "pending_info", "phase", "step", "sleep_chosen", "ending",
+	"reign", "last_sleep", "log",
+]
+const SNAPSHOT_LORD_FIELDS := [
+	"body", "mind", "soul", "blood", "tether", "wounded", "starving_moons", "destroyed",
+]
 
 var lord := SimLord.new()
 var map := SimMap.new()
@@ -61,6 +70,7 @@ func new_game(new_rng: RandomNumberGenerator, new_lord_name: String) -> Dictiona
 	lord_name = new_lord_name.strip_edges()
 	lord.start_game()
 	map.start_game()
+	events.start_game()
 	iron = SimBalance.IRON_START
 	food = SimBalance.FOOD_START
 	fortification = SimBalance.FORTIFICATION_START
@@ -78,6 +88,75 @@ func new_game(new_rng: RandomNumberGenerator, new_lord_name: String) -> Dictiona
 	last_sleep = {}
 	log = []
 	return {"ok": true, "reason": "", "entries": []}
+
+
+## Every action with every value of its keys (R18). [] before the first game.
+func options() -> Array[Dictionary]:
+	return SimActions.options(self)
+
+
+## Spends an action, or refuses it, and plays on to the next stop (R6, R7).
+func act(action_id: String, args: Dictionary) -> Dictionary:
+	var reason := SimActions.refusal(self, action_id, args)
+	if reason != "":
+		return _refused(reason)
+	var log_from := log.size()
+	if action_id == "stillness":
+		sleep_chosen = true
+		_set_actions_left(0, action_id)
+	else:
+		_set_actions_left(actions_left - 1, action_id)
+	var success := SimActions.resolve(self, action_id, args)
+	if success and action_id == "hunt_kill":
+		events.last_kill_province = args["province"]
+	note_held()
+	_settle()
+	return _accepted(log_from)
+
+
+## Answers the open event or the hunters, or refuses, and plays on to the next
+## stop (R10).
+func choose(index: int) -> Dictionary:
+	var reason := _choice_refusal(index)
+	if reason != "":
+		return _refused(reason)
+	var log_from := log.size()
+	if pending == "event":
+		events.resolve(self, index)
+		reign["events"].append({
+			"event": pending_info["event"],
+			"choice": index,
+			"months_passed": months_passed,
+		})
+	else:
+		SimHunters.resolve(
+				self, pending_info["province"], pending_info["choices"][index]["chance"])
+	note_held()
+	_resume()
+	return _accepted(log_from)
+
+
+## How long a sleep would be now, and the chance of being found in a moon of it.
+func sleep_preview() -> Dictionary:
+	return SimStillness.preview(self)
+
+
+## A deep copy of the whole state. Equal snapshots mean equal games.
+func snapshot() -> Dictionary:
+	var state := {
+		"lord": {},
+		"provinces": map.provinces,
+		"events": {
+			"happened": events.happened,
+			"last_kill_province": events.last_kill_province,
+		},
+		"rng_state": 0 if rng == null else rng.state,
+	}
+	for field: String in SNAPSHOT_LORD_FIELDS:
+		state["lord"][field] = lord.get(field)
+	for field: String in SNAPSHOT_FIELDS:
+		state[field] = get(field)
+	return state.duplicate(true)
 
 
 ## The moon being played (R3).
@@ -149,6 +228,129 @@ func change_store(what: String, amount: int, why: String, province: String = "")
 	set(what, now)
 	_log_change(what, now - before, now, why, province)
 	return now - before
+
+
+# --- The course of the game. Each function runs on to the next stop: a choice,
+# the first action of a moon, or the end. Where it stopped is in phase and step. ---
+
+
+## After an action, and after an event that followed one (R7).
+func _settle() -> void:
+	if _end_if_due(false) or _stop_for_event("action"):
+		return
+	if actions_left == 0:
+		_end_moon()
+
+
+## Steps 1 to 4 of the end of a waking moon (R8).
+func _end_moon() -> void:
+	phase = "moon_end"
+	lord.end_moon_hunger(rng)
+	pay_income()
+	SimHunters.rumour(self)
+	_from_step_4()
+
+
+func _from_step_4() -> void:
+	# A destroyed lord meets nobody more, but the calendar still moves.
+	if not lord.destroyed and _stop_for_event("step_4", 4):
+		return
+	# Step 5. The sender is settled first, because Suspicion may fade.
+	var sender := SimHunters.sender(self)
+	move_calendar(false)
+	if sender != "" and not lord.destroyed:
+		note("hunters_came", sender, "hunters")
+		_stop("hunters", {"province": sender, "choices": SimHunters.choices(self)}, 6)
+		return
+	_from_step_7()
+
+
+## Step 7 (R9), step 8, and the sleep or the new moon that follows.
+func _from_step_7() -> void:
+	if _end_if_due(false) or _stop_for_event("step_7", 7) or _end_if_due(true):
+		return
+	if sleep_chosen or lord.starving_moons >= SimBalance.STILLNESS_STARVING_LIMIT:
+		var cause := "chosen" if sleep_chosen else "forced"
+		sleep_chosen = false
+		SimStillness.sleep(self, cause)
+		phase = "waking"
+		_from_waking()
+	else:
+		_begin_moon()
+
+
+## After a sleep (R12). A lord destroyed in it ends the game at the first check.
+func _from_waking() -> void:
+	if _end_if_due(false) or _stop_for_event("waking"):
+		return
+	_begin_moon()
+
+
+func _begin_moon() -> void:
+	phase = "acting"
+	_set_actions_left(SimBalance.ACTIONS_PER_MOON, "new_moon")
+
+
+func _stop(what: String, info: Dictionary, at_step: int) -> void:
+	pending = what
+	pending_info = info
+	step = at_step
+
+
+## Stops for the first event due at a place of SimEvents. False if none is.
+func _stop_for_event(place: String, at_step: int = 0) -> bool:
+	var id := events.next_due(self, place)
+	if id == "":
+		return false
+	_stop("event", events.open(self, id), at_step)
+	return true
+
+
+## Goes on from the stop that has just been answered (the table of R10).
+func _resume() -> void:
+	var stopped_at := step
+	_stop("", {}, 0)
+	match phase:
+		"acting":
+			_settle()
+		"waking":
+			_from_waking()
+		"moon_end":
+			if stopped_at == 4:
+				_from_step_4()
+			else:
+				_from_step_7()
+
+
+func _end_if_due(with_time: bool) -> bool:
+	var ending_id := ending_now(with_time)
+	if ending_id == "":
+		return false
+	finish(ending_id)
+	return true
+
+
+## "" if the choice can be made now, otherwise the first reason of R21.
+func _choice_refusal(index: int) -> String:
+	if phase == "none":
+		return "not_started"
+	if phase == "over":
+		return "game_over"
+	if pending == "":
+		return "nothing_pending"
+	var choices: Array = pending_info["choices"]
+	if index < 0 or index >= choices.size():
+		return "bad_index"
+	if pending == "event":
+		# Costs are judged by what the lord has now, as when they are paid.
+		choices = events.choices(self, pending_info["event"])
+	return choices[index]["reason"]
+
+
+func _set_actions_left(now: int, why: String) -> void:
+	var difference := now - actions_left
+	actions_left = now
+	_log_change("actions_left", difference, now, why)
 
 
 # --- Parts of a moon ---
@@ -226,6 +428,11 @@ static func _empty_reign() -> Dictionary:
 		"provinces_taken": [],
 		"events": [],
 	}
+
+
+## The entries are copies, so that a caller cannot change the log.
+func _accepted(log_from: int) -> Dictionary:
+	return {"ok": true, "reason": "", "entries": log.slice(log_from).duplicate(true)}
 
 
 static func _refused(reason: String) -> Dictionary:
