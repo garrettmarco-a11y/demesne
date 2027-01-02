@@ -13,8 +13,8 @@ Owned elsewhere, and only named here:
 
 | Subject | Spec |
 |---|---|
-| The calendar, the eight steps, when a sleep begins, endings, `reign`, the log's form | `time-and-moon.md` |
-| Limits of Blood and Tether, `starving_moons` while awake, the form of an option | `lord-and-actions.md` |
+| The calendar, the eight steps, when a sleep begins, endings, `reign`, the form of options and of the log | `time-and-moon.md` |
+| Limits of Blood and Tether, `starving_moons` while awake | `lord-and-actions.md` |
 | Held, limits of Grip, growth | `provinces.md` |
 | Fading, which province sends hunters, what winning and losing do, wounds | `suspicion-and-hunters.md` |
 | The event `waking_strange` and the ending texts | `events.md` |
@@ -35,8 +35,8 @@ of the Stage 1 provinces in `assets/data/provinces.json`.
 
 ### S1. Chosen: the action `stillness`
 
-- It takes no arguments, always works and makes no roll. It reports itself as an action that always works, in the form `lord-and-actions.md` gives.
-- It is unavailable only for the reasons that apply to every action. Blood, Tether, a wound and Suspicion never prevent it.
+- It takes no arguments, always works and makes no roll. Its option has `chance` -1 and `parts` `[]`, in the form of `time-and-moon.md` (R18).
+- It is unavailable only for the reasons that apply to every action, `game_over` and `choice_pending`. Blood, Tether, a wound and Suspicion never prevent it.
 - It uses all the actions left. The waking moon then ends in the normal order, and the sleep begins after step 8 (`time-and-moon.md`, R6 and R8).
 - If the game ends during that moon end, the sleep never begins. This includes the 36th waking moon.
 
@@ -101,7 +101,7 @@ not bring hunters by itself. Only discovery does.
 **Grip** falls in every province, held or not.
 
 - It stops at 0, and at home it stops at its lower limit of 9 (`provinces.md`).
-- A province whose Grip falls below what it needs is no longer held, from that moment. Home can never be lost.
+- A province whose Grip falls below what it needs is no longer held, from that moment. The log has the note `province_lost` (S13). Home can never be lost.
 - Nothing else happens to a lost province. Its people, Suspicion and remaining Grip stay.
 
 **Blood** stops at 0. Being at 0 asleep does no further harm: it does not count as
@@ -277,6 +277,7 @@ order:
 | The sleep begins | note `sleep_began` | `"stillness"` if chosen, `"moon_end"` if forced |
 | Part a | `months_passed` +1, then Suspicion and people | `"calendar"`, `"fading"`, `"growth"` |
 | Part b1 | `grip` -1, one for each province that changed | `"sleep"` |
+| Part b1, a province is no longer held | note `province_lost` with that province, straight after its `grip` change and before the next province's | `"sleep"` |
 | Part b2 | `blood` -1 | `"sleep"` |
 | Part c, chance above 0 | roll, with home as `province`, found or not | `"sleep"` |
 | Found | note `hunters_came`, with the province affected | `"sleep"` |
@@ -339,7 +340,7 @@ is 8, and only Severin is held.
 - **Found in a moon when Grip or Blood falls.** Those losses come first, so a loss to the hunters is taken from what is left of Blood.
 - **The sleep starts at 0 Blood.** It passes as usual and Blood stays 0. The lord wakes with 0 Blood and a count of 0.
 - **The lord wakes with 0 Blood, in any sleep.** They wake Starving, as in S9. No sleep is forced until three more waking moons end at 0.
-- **A held province is lost in a sleep.** It stops being held in the moon its Grip falls below its need, and is in `provinces_lost`. It pays nothing and makes no rumour when the lord is awake again. `reign.most_held` keeps the earlier number.
+- **A held province is lost in a sleep.** It stops being held in the moon its Grip falls below its need, and is in `provinces_lost`. The note `province_lost` follows its `grip` change in the log. It pays nothing and makes no rumour when the lord is awake again. `reign.most_held` keeps the earlier number.
 - **Tether is 1, and hunger takes it at step 1 of the moon in which the lord chose to sleep.** Ataraxia, and no sleep.
 - **Two provinces were at 10 when the last waking moon ended.** One visit has been dealt with. The other stays at 10 in the sleep until it fades, without bringing hunters.
 - **Two sleeps with one waking moon between them.** Separate sleeps. Both counts of `k` start at 1, and two sleeps of 6 moons are not a sleep of a year.
@@ -381,8 +382,8 @@ files.
 
 | # | Rule | Set up | Do | Expect |
 |---|---|---|---|---|
-| 1 | S1 | New game; then again with Blood 0, `wounded` true, home Suspicion 9, Tether 1 | `options()` | `stillness` is available both times, as an action that always works |
-| 2 | S1 | An event pending; hunters pending; the game over | `options()`, sleep | Unavailable and refused for the general reason; equal snapshots |
+| 1 | S1 | New game; then again with Blood 0, `wounded` true, home Suspicion 9, Tether 1 | `options()` | `stillness` is available both times, with `reason` `""`, `chance` -1 and `parts` `[]` |
+| 2 | S1 | An event pending; hunters pending; the game over | `options()`, sleep | Unavailable and refused with `choice_pending`, `choice_pending` and `game_over`; equal snapshots |
 | 3 | S1 | Blood 5 | One wait, then sleep | One moon asleep: `months_passed` 2, `waking_moons_ended` 1, `actions_left` 3, Blood 3, `cause` `chosen`. No draws |
 | 4 | S2 | Blood 1, `starving_moons` 2; draw `[11, 100]` | Three waits | A sleep of 1 moon, `cause` `forced`; Blood 0, `starving_moons` 0, `actions_left` 3 |
 | 5 | S2 | As 4 with `starving_moons` 1 | Three waits | No sleep. `last_sleep` is `{}`, `starving_moons` 2 |
@@ -391,11 +392,11 @@ files.
 | 8 | S3 | Tether 4, Blood 1; draw `[1, 10]` | `sleep_preview()`, then sleep | The preview says 6. Tether falls to 3 at step 1 and the sleep is 12 moons |
 | 9 | S4 | Tether 1, Blood 1, `months_passed` 6; draw `[1, 10]` | Sleep | `ending_sleep`; `months_passed` 7; `account().year` 987; `reign.sleeps` 0; `last_sleep` `{}`; no `sleep_began`; one draw |
 | 10 | S5, S6, S9 | **Example A:** `months_passed` 7, Blood 5, Tether 2, `wounded` true, the Grips and Suspicions of its table; draws 3 × `[31, 100]` for rumour | Sleep | Every "after" value of Example A; `provinces_lost` `["dolj"]`; exactly 3 draws |
-| 11 | S5 | The log of 10 | | Grip entries only at `months_passed` 32 and 56, Blood entries with `why` `sleep` only at 15, 22, 29 and 36. In each moon the calendar entry is first, then fading, growth, Grip, Blood. At 12 the fading entry (Mehedinți, to 2) comes before the growth entries; at 36 the growth entries come before the Blood entry |
+| 11 | S5 | The log of 10 | | Grip entries only at `months_passed` 32 and 56, Blood entries with `why` `sleep` only at 15, 22, 29 and 36. Exactly one note `province_lost`, for `dolj` with `why` `sleep`, straight after the Grip entry of Dolj at 56. In each moon the calendar entry is first, then fading, growth, Grip, Blood. At 12 the fading entry (Mehedinți, to 2) comes before the growth entries; at 36 the growth entries come before the Blood entry |
 | 12 | S5 | Iron 0, Food 0, otherwise as 10 | Sleep | Iron 4, Food 2, which is the income of the waking moon only. No `income` or `rumour` entries after `sleep_began` |
 | 13 | S5 | Blood 5, Tether 4 | Sleep, then sleep again | 6 moons each. Blood 5 to 4 (moon end), 3 (waking), 2, 1. No entry with `why` `sleep` changes Blood: 12 moons in two sleeps never reach a 7th moon |
 | 14 | S5 | Dolj and Gorj Suspicion 10; draw `[1, 55]` | Sleep, then `choose(0)` | Hunters come at step 6 for Dolj. Gorj is 10 before and after the one moon asleep; no second visit; one draw |
-| 15 | S6 | Tether 1, Blood 5, home and Gorj Grip 12; draws 2 × `[16, 100]` | Sleep | Home 9 and held; Gorj 0 and in `provinces_lost`, its Grip passing from 9 to 8 at moon 96; people 1054 everywhere; Blood 0; 2 draws |
+| 15 | S6 | Tether 1, Blood 5, home and Gorj Grip 12; draws 2 × `[16, 100]` | Sleep | Home 9 and held; Gorj 0 and in `provinces_lost`, its Grip passing from 9 to 8 at moon 96, where the note `province_lost` for `gorj` follows at once and is the only one; people 1054 everywhere; Blood 0; 2 draws |
 | 16 | S7 | Home Suspicion 9, Blood 5; first draw exactly 9, then `[1, 40]`; again with first draw exactly 10 | Sleep | Found, two draws. Not found, one draw |
 | 17 | S7 | Home Suspicion 1; first draw exactly 1, then `[1, 40]`; again exactly 2 | Sleep, with Blood 5 | Found. Not found. So the chance is 1 and not 5 |
 | 18 | S7 | Home Suspicion 0, Gorj 9, Blood 5 | Sleep | Not found, no draws |
@@ -411,7 +412,7 @@ files.
 | 28 | S9 | `wounded` true, Blood 5 | Sleep | One moon, undisturbed: `wounded` false |
 | 29 | S9 | **Starts at 0 Blood:** Blood 0, Tether 3, `starving_moons` 1; draw `[11, 100]` | Sleep | 12 moons; Blood 0, `starving_moons` 0, `actions_left` 3. No Blood entry after `sleep_began`. Then set a new `rng` with draw `[11, 100]` and wait three times: `starving_moons` 1 and no new sleep |
 | 30 | S9 | **Wakes with 0 Blood:** Blood 2, Tether 7 | Sleep | Blood 1 when the sleep begins, 0 after waking; `starving_moons` 0; `hunt_gentle` at home unavailable, `hunt_kill` available |
-| 31 | S11 | The sleeps of 10, 20 and 24 | Read `last_sleep` | All the keys, with the types in S11. `to - from` is `moons_slept`. Starting from `before` and adding the `change` entries between `log_from` and `log_to` gives `after`. There is one `months_passed` entry for each moon slept. The first entry is `sleep_began`; the last is before any `game_over`, event or `new_moon` entry |
+| 31 | S11 | The sleeps of 10, 20 and 24 | Read `last_sleep` | All the keys, with the types in S11. `to - from` is `moons_slept`. Starting from `before` and adding the `change` entries between `log_from` and `log_to` gives `after`. There is one `months_passed` entry for each moon slept. The notes `province_lost` between them name exactly the provinces in `provinces_lost`. The first entry is `sleep_began`; the last is before any `game_over`, event or `new_moon` entry |
 | 32 | S11 | After 10 | Change a value inside `last_sleep.after`; then `new_game` | Lord and provinces unchanged; then `last_sleep` is `{}` |
 | 33 | S12 | Each Tether from 10 to 1; home Suspicion 0, 4 and 10 | `sleep_preview()` | `length` from the table, `chance` 0, 4 and 10; equal snapshots before and after. Gorj at 9 does not change it. Before any `new_game`, `{}` |
 | 34 | S13 | The log of 20, from `log_from` | | Notes, rolls and changes in the order of S13 with its `why` values; the discovery rolls name home, the defence roll names Gorj |
@@ -435,7 +436,5 @@ Chosen by the analyst:
 8. **Waking at 0 Blood** is allowed and costs nothing more. The alternative is that a lord without Blood cannot wake, which could end the game without a choice.
 9. **Grip also falls in provinces that are not held.** The decisions say "every province".
 10. **The chance shown is for one moon,** as things stand now. The chance over the whole sleep would be more honest for long sleeps, but it depends on the month and is harder to explain.
-11. **`last_sleep` and `sleep_preview()`** are additions to the engine's calls in `time-and-moon.md`, which does not list them.
+11. **`last_sleep` and `sleep_preview()`** are additions of this spec to the engine. `time-and-moon.md` lists them (R2, R18).
 12. **A forced sleep has no warning of its own.** `starving_moons` is in the state, so `play-screen.md` can show how close it is.
-13. **Two older specs differ on the form of an option** that always works: `time-and-moon.md` (R18) gives the chance as -1 under the key `action`, and `lord-and-actions.md` (section 3) gives 100 under `action_id`. This spec follows `lord-and-actions.md`, which owns how chances are shown. A later spec order should make them agree.
-14. **The two also differ on a change that a limit stops completely:** no log entry in `time-and-moon.md` (R20), an entry saying it "stays at" in `lord-and-actions.md` (section 9). This spec follows R20, because 600 moons at 0 Blood would otherwise add 85 empty entries.
