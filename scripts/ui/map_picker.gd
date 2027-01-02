@@ -66,6 +66,13 @@ func pick(point: Vector2, scale: float, offset: Vector2) -> String:
 	return province_at(screen_to_pixel(point, scale, offset))
 
 
+## A copy of the checked image, in FORMAT_RGB8, or null if there are errors.
+func checked_image() -> Image:
+	if not errors.is_empty():
+		return null
+	return Image.create_from_data(_size.x, _size.y, false, Image.FORMAT_RGB8, _bytes)
+
+
 ## The scale and offset that show the whole part, centred, in a view of this size.
 static func fit(part: Rect2i, area: Vector2) -> Dictionary:
 	if not (area.is_finite() and area.x > 0.0 and area.y > 0.0 and part.has_area()):
