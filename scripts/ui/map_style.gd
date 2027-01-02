@@ -30,7 +30,23 @@ const PLATE := Color("#16130D")
 const NAME_SIZE := 18
 const NUMBERS_SIZE := 14
 const TOWER_SIZE := Vector2(12, 14)
+const TOWER_TEETH := 3
+const TOWER_TOOTH_SIZE := Vector2(2, 4)
+## Between the tower or a mark and the text after it.
+const ICON_GAP := 5.0
+const PLATE_PADDING := 6.0
+const PLATE_RADIUS := 6
 const MARK_WIDTH := 14.0
+const MARK_LINE_WIDTH := 2.0
+## How far the line of a closed eye hangs down in the middle.
+const CLOSED_EYE_DEPTH := 5.0
+## From the middle of an open eye to its upper or lower line.
+const OPEN_EYE_HALF_HEIGHT := 4.5
+const PUPIL_RADIUS := 2.0
+const ALARM_HEIGHT := 13.0
+## The `!` in the triangle: a bar and a dot, measured from the triangle's top.
+const ALARM_BAR := Rect2(-1, 4, 2, 4)
+const ALARM_DOT := Rect2(-1, 9, 2, 2)
 const MARK_CLOSED := "closed"
 const MARK_OPEN := "open"
 const MARK_ALARM := "alarm"
