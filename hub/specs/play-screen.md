@@ -38,7 +38,7 @@ one before.
 |---|---|---|---|
 | A | The words, the font check, a test runner that can test scenes | P1 to P3, P20 | `SimBalance` and `SimEngine`; `provinces.json` and `events.json` in `assets/data/` |
 | B | The first screen, the layout, and everything that is only looked at | P4 to P9 | A; the map view of `map.md` |
-| C | The actions and the log | P10 to P12 | B; the revised specs named in P3 |
+| C | The actions and the log | P10 to P12 | B |
 | D | The event window, the hunters window, the result | P13 to P15 | C |
 | E | The sleep, the end, starting over, the whole-game test | P16 to P19 | D |
 
@@ -148,9 +148,26 @@ and that the sentences are the interface's. It also rules that the sentences in
 copied word for word. Where an entry does not carry what a sentence needs, only
 that part is left out; Open questions 17 lists every such place.
 
-The ids of some reasons and of the notes for a province gained and lost come
-with the revision of those specs. Part C therefore waits for it, and uses the
-ids found there.
+The reasons, by key. With these, every reason that an action, an event's choice or
+the play screen itself can give has a text.
+
+| Key | Text from |
+|---|---|
+| `reason.game_over`, `reason.choice_pending` | `lord-and-actions.md` 4 |
+| `reason.<action>.game_over`, `reason.<action>.choice_pending`, for each of the three binds | `provinces.md` 5 |
+| `reason.hunt_gentle.out_of_reach`, `reason.hunt_kill.out_of_reach` | `lord-and-actions.md` 5 |
+| `reason.<action>.out_of_reach`, for each of the three binds | `provinces.md` 5 |
+| `reason.bounty.out_of_reach` | `suspicion-and-hunters.md` S11 |
+| `reason.starving` | `lord-and-actions.md` 5 |
+| `reason.attribute_full` | `lord-and-actions.md` 6 |
+| `reason.tether_full` | `lord-and-actions.md` 7 |
+| `reason.grip_full` | `provinces.md` 5 |
+| `reason.bind_bargain.not_enough_either`, `reason.bind_bargain.not_enough_iron`, `reason.bind_bargain.not_enough_food` | `provinces.md` 5 |
+| `reason.bind_awe.not_enough_blood` | `provinces.md` 5 |
+| `reason.fortification_full`, `reason.fortify.not_enough_iron` | `suspicion-and-hunters.md` S11 |
+| `reason.no_suspicion`, `reason.bounty.not_enough_food` | `suspicion-and-hunters.md` S11 |
+| `reason.not_enough_iron`, `reason.not_enough_food`, `reason.not_enough_blood` | `events.md` E6, for an event's choice |
+| `reason.no_province` | P7 |
 
 **Looking up a reason:** `reason.<action>.<id>`, then `reason.<id>`. Two actions
 can share an id and word it differently, as `bounty` and the hunts do for a
@@ -428,6 +445,7 @@ The first value has no sign and the others have one, 0 included:
 | `action.wait` | Wait |
 | `action.wait.effect` | Let one action go. |
 | `card.chance`, `card.certain` | {name}: {chance}%, {name}: always works |
+| `part.low_tether` | Low {term:tether} |
 
 `StillnessButton` has the tooltip `tip.sleep` (P9). On `StudyCard` the buttons
 are named `term.body`, `term.mind` and `term.soul`.
@@ -523,7 +541,8 @@ still depends on the entry's own `province`. An income entry always has its own.
 | `note.stillness.sleep_began` | You lie down in {term:stillness}. |
 | `note.moon_end.sleep_began` | You have starved too long. {term:stillness} takes you. |
 | `note.woke` | You wake. |
-| the notes for a province gained and lost | `provinces.md` 8, "A province becomes held" and "stops being held" |
+| `note.province_gained` | {province} is yours. |
+| `note.province_lost` | {province} is no longer yours. It pays nothing until you hold it again. |
 | `change.wounded` | You are Wounded. |
 | `change.waking.wounded` | Your wound has closed. |
 | `change.destroyed` | You were already Wounded. You are destroyed. |
@@ -578,7 +597,7 @@ the end of the entries), the `change` entries with the `why` `calendar`,
 `fading`, `growth` or `sleep` are first added together:
 
 - Those with the same `why`, `what` and `province` become one, with the sum of their changes and the last `now`. It stands where the first one stood among its kind.
-- They make one line for each `why`, in the order fading, growth, sleep, with the lead below and the general keys. The growth sentence above is not used here; `provinces.md` 8 leaves the years of a long sleep to be shortened. Notes for a province lost are put at the end of the line for `sleep`.
+- They make one line for each `why`, in the order fading, growth, sleep, with the lead below and the general keys. The growth sentence above is not used here; `provinces.md` 8 leaves the years of a long sleep to be shortened. The notes `province_lost` are put at the end of the line for `sleep`.
 - The leads are `lead.asleep.fading` "While you slept, people forgot.", `lead.asleep.growth` "While you slept, the people multiplied." and `lead.asleep.sleep` "While you slept, the years took their share.".
 - **All these lines have one date: the last moon of the sleep,** in which the lord wakes or is destroyed. It is the `months_passed` of the last `calendar` entry in the stretch. The dates of the entries that were added up are not used, because each kind stops at a different moon and the headings would run backwards.
 - Everything else, such as hunters, is left as it is and comes after these. It happens in that same last moon, so it stands under the same heading, and so does "You wake.".
@@ -1020,7 +1039,7 @@ Chosen by the analyst:
     - Fading gives its cause once, before the provinces, and not after each (`suspicion-and-hunters.md` 4).
     - Grip and people changed by an event have the form of `provinces.md` 8 and not the one in `events.md` 6, because the first is kept for any cause.
     - Every action but the three binds uses the texts of `lord-and-actions.md` 4 when the game is over or a choice is waiting, also `fortify` and `bounty`, for which `suspicion-and-hunters.md` S11 has others.
-19. **The label of a part** is shown as the rules give it. `time-and-moon.md` and `lord-and-actions.md` give it as text. If the revision makes it an id, `part.<id>` in `names.json` holds the words.
+19. **The label of a part** is shown as the rules give it. Only `low_tether` is an id, and `part.low_tether` in `names.json` holds its words (`provinces.md` 4).
 20. **The interface works out month and year** from `months_passed` for log headings and for the passing moons, because `date()` takes no number. If the engine gets a call that does, it is used instead.
 21. **Number keys and other shortcuts** are left out. Tab and Enter work.
 22. **The window is designed at 1440 × 900 and can be made no smaller than 1152 × 720.** Below that the small text would be hard to read. The sizes of the panels and of the text (P4) were chosen to fit it.

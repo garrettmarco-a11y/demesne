@@ -6,7 +6,7 @@ belongs to the spec named beside it. `hub/decisions.md` wins over this file.
 
 Code: `scripts/sim/engine.gd`, class `SimEngine`, a `RefCounted`. It holds one
 `SimLord`, one `SimMap`, one `SimEvents` and the `RandomNumberGenerator` it was
-given. Its numbers are named constants in `SimBalance`.
+given. Its numbers are named constants in `SimBalance` (R24).
 
 | Spec | What this spec takes from it |
 |---|---|
@@ -61,13 +61,15 @@ The engine's own fields, all readable, and settable by tests:
 | `sleep_chosen` | true from the action `stillness` until its sleep begins or the game ends |
 | `ending` | `""` while the game goes on, then one of the four ids in R13 |
 | `reign` | Dictionary of facts for the closing account (R16) |
+| `last_sleep` | Dictionary about the sleep that has just passed; `{}` until there is one. Its keys are in `stillness.md` (S11) |
 | `log` | Array of log entries (R20) |
 
 `phase`, `step` and `sleep_chosen` are plain values, so the place to resume can
 be saved in a later stage. Do not hold it in an `await` or a coroutine.
 
 Starting values: `pending` `""`, `pending_info` `{}`, `phase` `"acting"`,
-`step` 0, `sleep_chosen` false, `ending` `""`, `log` empty, `reign` as in R16.
+`step` 0, `sleep_chosen` false, `ending` `""`, `log` empty, `reign` as in R16,
+`last_sleep` `{}`.
 
 ## 2. The calendar
 
@@ -307,9 +309,11 @@ moons with no sleep end in June 989.
 | `choose(index: int)` | A result |
 | `account()` | R17 |
 | `date()` | `{"year": int, "month": int}` for `months_passed`, by R3 |
+| `sleep_preview()` | A Dictionary: how long a sleep would be now, and the chance of being found. Its keys are in `stillness.md` (S12) |
 | `snapshot()` | A deep copy, as a Dictionary, of the whole state: lord, game, provinces, which events have happened, every field in R2, and `rng.state`. Two equal snapshots mean two equal games |
 
-`options`, `account`, `date` and `snapshot` change nothing and draw nothing.
+`options`, `account`, `date`, `sleep_preview` and `snapshot` change nothing and draw
+nothing.
 
 **A result** is `{"ok": bool, "reason": String, "entries": Array}`. `entries` is
 what the call added to `log`, in order. Whether a roll succeeded is in the
@@ -329,8 +333,9 @@ Keys an action does not use are ignored.
 
 **An option** is `{"action", "args", "available", "reason", "chance", "parts"}`.
 `args` can be passed to `act` unchanged. `reason` is `""` when `available` is
-true. `chance` is a whole number, or -1 when the action makes no roll. `parts`
-is what makes up the chance (`lord-and-actions.md`). The chance is given even
+true, and otherwise an id, never a sentence. `chance` is a whole number, or -1
+when the action makes no roll. `parts` is what makes up the chance
+(`lord-and-actions.md`), and `[]` when there is no roll. The chance is given even
 when the action is unavailable. Availability, reasons and chances come from the
 spec that owns the action.
 
@@ -362,27 +367,37 @@ Every change to a number adds one entry, at the moment it happens:
 `{"kind": "change", "months_passed": int, "what": String, "province": id or "", "change": int, "now": int, "why": String}`
 
 - `what` is the state name, such as `"blood"` or `"grip"`. `change` is the real change after limits. If a limit leaves the number as it was, there is no entry.
+- `province` is the province whose `grip`, `suspicion` or `people` changed, and for income the province that pays. Costs, other changes of Iron and Food, and the lord's own numbers have `""`.
 - `wounded` counts as 0 or 1.
 - The calendar and counters (`months_passed`, `waking_moons_ended`, `actions_left`, `starving_moons`) are logged too. Keeping the log readable is the interface's work. `reign` is a record of other changes and is not logged.
 - `months_passed` is its value after the change.
-- `why` is an id, never a sentence: the action id, the event id, `"hunters"`, or one of `"moon_end"`, `"income"`, `"rumour"`, `"calendar"`, `"fading"`, `"growth"`, `"sleep"`, `"waking"`, `"new_moon"`.
+- `why` is an id, never a sentence: the action id (also for the `actions_left` the action uses), the event id, `"hunters"`, or one of `"moon_end"`, `"income"`, `"rumour"`, `"calendar"`, `"fading"`, `"growth"`, `"sleep"`, `"waking"`, `"new_moon"`.
 
 Each roll adds `{"kind": "roll", "months_passed", "province", "chance", "roll", "success", "why"}`
 before the changes it causes. Things that are not numbers add
 `{"kind": "note", "months_passed", "what", "province", "why"}`, where `what` is
 one of `"event_shown"`, `"hunters_came"`, `"sleep_began"`, `"woke"`,
-`"game_over"`. For `"event_shown"`, `why` is the event id; for `"game_over"` it
-is the ending id. `new_game` empties the log and adds nothing.
+`"game_over"`, `"province_gained"`, `"province_lost"`. For `"event_shown"`, `why` is
+the event id; for `"game_over"` it is the ending id. `new_game` empties the log and
+adds nothing.
+
+- `"province_gained"`: a `grip` change has made a province held that was not.
+- `"province_lost"`: a `grip` change has made a province stop being held.
+
+Each of these two comes straight after the `grip` change that caused it, before any
+other entry, with the same `why` and the same `province`. A `grip` change that leaves
+held as it was adds neither, and `new_game` adds neither, also for the home province.
 
 ### R21. Invalid calls
 
 An invalid call returns `{"ok": false, "reason": <id>, "entries": []}`. It
-changes nothing, logs nothing, draws nothing and prints no error. `act` and
-`choose` use the first reason that applies, from top to bottom:
+changes nothing, logs nothing, draws nothing and prints no error. Every call uses
+the first reason that applies, from top to bottom:
 
 | Call | Reason | When |
 |---|---|---|
 | `new_game` | `no_rng` | `rng` is null. A game in progress is kept |
+| `new_game` | `bad_event_data` | The event file has a problem (`events.md`, E13). A game in progress is kept |
 | `act` | `not_started` | No game has been started |
 | `act` | `game_over` | The game is over |
 | `act` | `choice_pending` | `pending` is not empty |
@@ -424,6 +439,20 @@ An empty `lord_name` is accepted; whether the player may leave it empty is for
 | Waking | None, then event choices as in step 7 |
 
 Showing an event or the hunters draws nothing; the draw is made in `choose`.
+
+### R24. Numbers in `balance.gd`
+
+| Constant in `SimBalance` | Value | Rule |
+|---|---|---|
+| `START_YEAR` | 986 | R3 |
+| `START_MONTH` | 6 | R3. The 5 in the formula is this less 1 |
+| `ACTIONS_PER_MOON` | 3 | R1, R6, R12 |
+| `WAKING_MOONS_LIMIT` | 36 | R5, R13 |
+| `IRON_START` | 0 | R1 |
+| `FOOD_START` | 0 | R1 |
+| `FORTIFICATION_START` | 0 | R1 |
+
+The other numbers used here are listed by the specs that own them.
 
 ## 8. Worked example: one complete moon end
 
@@ -528,7 +557,7 @@ fields it needs.
 | T23 | R11, R14, R23 | `tether` 3, `blood` 5, `wounded` true, home Suspicion 9; draws `[1, 9]`, `[41, 100]` | `stillness` | Found in the first moon asleep and destroyed: `ending_destroyed`, `months_passed` 2, `reign.longest_sleep` 1, 2 draws |
 | T24 | R11, R12 | As T23 with `wounded` false and the second draw `[1, 40]` | `stillness` | Awake after one moon: `months_passed` 2, `actions_left` 3, `ending` `""` |
 | T25 | R11, R20 | `tether` 4, `blood` 5 | `stillness` | 6 moons asleep. In each, the calendar entry comes before any other; there are no income or rumour entries after `sleep_began` |
-| T26 | R13, R14, R15 | Every province held but Oltenia Plains, which has `grip` 2. Not quiet. Draw `[1, 45]` | `bind_fear` there, first action | `ending_demesne`, `actions_left` 2, `months_passed` 0, `waking_moons_ended` 0, no event shown, 1 draw |
+| T26 | R13, R14, R15 | Every province held but Oltenia Plains, which has `grip` 2. Not quiet. Draw `[1, 45]` | `bind_fear` there, first action | `ending_demesne`, `actions_left` 2, `months_passed` 0, `waking_moons_ended` 0, no event shown, 1 draw. The last three entries are the `grip` change, the note `province_gained` for `oltenia_plains` with `why` `bind_fear`, and the note `game_over` |
 | T27 | R13 | `waking_moons_ended` 35, `months_passed` 36, `reign.moons_asleep` 1, `blood` 5, home Suspicion 10 | Three waits | `pending` `hunters`, `months_passed` 37, `waking_moons_ended` 36. With draw `[1, 55]`, `choose(0)`: `ending_time`. Again with `wounded` true and `[46, 100]`: `ending_destroyed` |
 | T28 | R5, R13 | `waking_moons_ended` 35, `months_passed` 35, `blood` 5, `tether` 7 | `stillness` | `ending_time`, `months_passed` 36, `reign.sleeps` 0, `reign.moons_asleep` 0 |
 | T29 | R5 | `waking_moons_ended` 34, `months_passed` 34, `blood` 5, `tether` 7 | `stillness` | The game goes on: `waking_moons_ended` 35, `months_passed` 36, `actions_left` 3 |
@@ -572,4 +601,4 @@ Chosen by the analyst:
 10. **The closing date** is the month about to begin when the game ends at step 7, and the current month otherwise. For Ataraxia it is the date of falling asleep.
 11. **When a waking moon counts as ended.** In step 5, with the calendar, so a lord destroyed at step 6 has that moon counted.
 12. **The facts in the closing account** (R16) are a first choice. The owner may want others.
-13. **Calls beyond the four the order names:** `account()`, `date()`, `snapshot()` and the field `pending_info`. The interface and the tests need them.
+13. **Calls beyond the four the order names:** `account()`, `date()`, `snapshot()` and the field `pending_info`. The interface and the tests need them. `sleep_preview()` and the field `last_sleep` come from `stillness.md`, and the reason `bad_event_data` from `events.md`.
